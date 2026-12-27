@@ -15,6 +15,7 @@
 #include <QAbstractItemView>
 #include <QApplication>
 #include <QColor>
+#include <QFontMetrics>
 #include <QHash>
 #include <QHBoxLayout>
 #include <QHideEvent>
@@ -86,13 +87,16 @@ public:
 
         const auto id = index.data(CosmeticIdRole).toString();
         const auto name = index.data(Qt::DisplayRole).toString();
-        const QRect previewRect(row.left() + 22, row.top() + 4, 180,
+        const QRect previewRect(row.left() + 22, row.top() + 4, 56,
                                 row.height() - 8);
+        const QRect nameRect(previewRect.right() + 6, row.top(),
+                             row.right() - previewRect.right() - 6,
+                             row.height());
         if (id.isEmpty())
         {
             painter->save();
             painter->setPen(option.palette.color(QPalette::Text));
-            painter->drawText(previewRect, Qt::AlignVCenter | Qt::AlignLeft,
+            painter->drawText(nameRect, Qt::AlignVCenter | Qt::AlignLeft,
                               name);
             painter->restore();
             return;
@@ -107,7 +111,7 @@ public:
                 if (pixmap.isNull() || index.data(LivePreviewRole).toBool())
                 {
                     pixmap = paint->getPixmap(
-                        name, option.font, QColor("#d8d8d8"),
+                        "Aa", option.font, QColor("#d8d8d8"),
                         previewRect.size(), 1, 1);
                     if (!index.data(LivePreviewRole).toBool())
                     {
@@ -116,29 +120,31 @@ public:
                 }
                 painter->drawPixmap(previewRect, pixmap);
             }
-            return;
         }
-
-        const auto badge = getApp()->getSeventvBadges()->getKnownBadge(id);
-        if (!badge)
+        else
         {
-            return;
-        }
-        const auto pixmap = (*badge)->images.getImage1()->pixmapOrLoad();
-        if (pixmap)
-        {
-            const auto imageRect = QRect(previewRect.left(),
-                                          previewRect.center().y() - 14, 28,
-                                          28);
-            painter->drawPixmap(
-                imageRect,
-                pixmap->scaled(imageRect.size(), Qt::KeepAspectRatio,
-                               Qt::SmoothTransformation));
+            const auto badge = getApp()->getSeventvBadges()->getKnownBadge(id);
+            if (badge)
+            {
+                const auto pixmap = (*badge)->images.getImage1()->pixmapOrLoad();
+                if (pixmap)
+                {
+                    const auto imageRect = QRect(
+                        previewRect.left(), previewRect.center().y() - 14, 28,
+                        28);
+                    painter->drawPixmap(
+                        imageRect,
+                        pixmap->scaled(imageRect.size(), Qt::KeepAspectRatio,
+                                       Qt::SmoothTransformation));
+                }
+            }
         }
         painter->save();
         painter->setPen(option.palette.color(QPalette::Text));
-        painter->drawText(previewRect.adjusted(34, 0, 0, 0),
-                          Qt::AlignVCenter | Qt::AlignLeft, name);
+        painter->drawText(
+            nameRect, Qt::AlignVCenter | Qt::AlignLeft,
+            QFontMetrics(option.font).elidedText(name, Qt::ElideRight,
+                                                 nameRect.width()));
         painter->restore();
     }
 
@@ -176,6 +182,7 @@ void addCatalogItems(QStandardItemModel *model, const QJsonArray &catalog,
         }
         auto *item = new QStandardItem(cosmetic["name"].toString());
         item->setData(id, CosmeticIdRole);
+        item->setToolTip(cosmetic["name"].toString());
         if (paints)
         {
             const auto layers =
@@ -212,8 +219,9 @@ LocalSevenTVPage::LocalSevenTVPage()
 
     auto *description = new QLabel(
         "Choose a paint and badge to display for a Twitch username on this "
-        "device. Select a cosmetic to see its appearance, then apply your "
-        "choices.", this);
+        "device. Other 7TV cosmetics remain visible when no local choice is "
+        "set. Select a cosmetic to preview it; badge changes apply to new "
+        "messages.", this);
     description->setWordWrap(true);
     layout->addWidget(description);
 
