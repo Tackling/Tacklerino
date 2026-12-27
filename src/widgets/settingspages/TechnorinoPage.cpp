@@ -185,21 +185,27 @@ void TechnorinoPage::initLayout(GeneralPageView &layout)
     };
     auto *paintCombo = makeCosmeticCombo("Search paints");
     auto *badgeCombo = makeCosmeticCombo("Search badges");
-    const auto populateCombo = [](QComboBox *combo, const QJsonArray &items) {
+    const auto populateCombo = [](QComboBox *combo, const QJsonArray &items,
+                                  bool paints) {
         const auto selectedID = combo->currentData().toString();
         combo->clear();
         combo->addItem("None", QString{});
         for (const auto &value : items)
         {
             const auto cosmetic = value.toObject();
+            const auto id = cosmetic["id"].toString();
+            if (paints && !getApp()->getSeventvPaints()->getKnownPaint(id))
+            {
+                continue;
+            }
             combo->addItem(cosmetic["name"].toString(),
-                           cosmetic["id"].toString());
+                           id);
         }
         const auto selectedIndex = combo->findData(selectedID);
         combo->setCurrentIndex(selectedIndex >= 0 ? selectedIndex : 0);
     };
-    populateCombo(paintCombo, getSeventvLocalPaintCatalog());
-    populateCombo(badgeCombo, getSeventvLocalBadgeCatalog());
+    populateCombo(paintCombo, getSeventvLocalPaintCatalog(), true);
+    populateCombo(badgeCombo, getSeventvLocalBadgeCatalog(), false);
 
     auto *paintPreview = new QLabel("Paint preview", cosmeticControls);
     paintPreview->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
@@ -321,8 +327,8 @@ void TechnorinoPage::initLayout(GeneralPageView &layout)
                 return;
             }
             this->localCatalogRevision_ = revision;
-            populateCombo(paintCombo, getSeventvLocalPaintCatalog());
-            populateCombo(badgeCombo, getSeventvLocalBadgeCatalog());
+            populateCombo(paintCombo, getSeventvLocalPaintCatalog(), true);
+            populateCombo(badgeCombo, getSeventvLocalBadgeCatalog(), false);
         });
     catalogWatcher->start();
 
@@ -463,9 +469,9 @@ void TechnorinoPage::initLayout(GeneralPageView &layout)
                                     : "Refresh failed; keeping the current "
                                       "catalog.");
                         populateCombo(paintCombo,
-                                      getSeventvLocalPaintCatalog());
+                                      getSeventvLocalPaintCatalog(), true);
                         populateCombo(badgeCombo,
-                                      getSeventvLocalBadgeCatalog());
+                                      getSeventvLocalBadgeCatalog(), false);
                     },
                     Qt::QueuedConnection);
             });

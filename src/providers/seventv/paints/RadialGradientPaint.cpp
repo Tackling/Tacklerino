@@ -1,14 +1,19 @@
 #include "providers/seventv/paints/RadialGradientPaint.hpp"
 
+#include <QTransform>
+
+#include <algorithm>
+
 namespace chatterino {
 
 RadialGradientPaint::RadialGradientPaint(
     QString name, QString id, QGradientStops stops, bool repeat,
-    std::vector<PaintDropShadow> dropShadows)
+    bool ellipse, std::vector<PaintDropShadow> dropShadows)
     : Paint(std::move(id))
     , name_(std::move(name))
     , stops_(std::move(stops))
     , repeat_(repeat)
+    , ellipse_(ellipse)
     , dropShadows_(std::move(dropShadows))
 {
 }
@@ -39,7 +44,20 @@ QBrush RadialGradientPaint::asBrush(QColor userColor, QRectF drawingRect) const
         gradient.setColorAt(offsetPosition, combinedColor);
     }
 
-    return {gradient};
+    QBrush brush(gradient);
+    const auto maxDimension =
+        std::max(drawingRect.width(), drawingRect.height());
+    if (this->ellipse_ && maxDimension > 0)
+    {
+        QTransform transform;
+        transform.translate(x, y);
+        transform.scale(drawingRect.width() / maxDimension,
+                        drawingRect.height() / maxDimension);
+        transform.translate(-x, -y);
+        brush.setTransform(transform);
+    }
+
+    return brush;
 }
 
 bool RadialGradientPaint::animated() const

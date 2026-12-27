@@ -14,6 +14,8 @@
 
 #include <QUrlQuery>
 
+#include <algorithm>
+
 namespace {
 using namespace chatterino;
 using namespace Qt::Literals;
@@ -38,7 +40,7 @@ std::optional<QColor> parsePaintColor(const QJsonValue &color)
     return rgbaToQColor(color.toInt());
 }
 
-QGradientStops parsePaintStops(const QJsonArray &stops)
+QGradientStops parsePaintStops(const QJsonArray &stops, qreal opacity)
 {
     QGradientStops parsedStops;
     double lastStop = -1;
@@ -60,7 +62,9 @@ QGradientStops parsePaintStops(const QJsonArray &stops)
         }
 
         lastStop = position;
-        parsedStops.append(QGradientStop(position, rgbaToQColor(rgbaColor)));
+        auto color = rgbaToQColor(rgbaColor);
+        color.setAlphaF(color.alphaF() * opacity);
+        parsedStops.append(QGradientStop(position, color));
     }
 
     return parsedStops;
@@ -94,8 +98,11 @@ std::optional<std::shared_ptr<Paint>> parsePaint(const QJsonObject &paintJson)
     const auto color = parsePaintColor(paintJson["color"]);
     const bool repeat = paintJson["repeat"].toBool();
     const float angle = (float)paintJson["angle"].toDouble();
+    const qreal opacity =
+        std::clamp(paintJson["opacity"].toDouble(1), 0.0, 1.0);
 
-    const QGradientStops stops = parsePaintStops(paintJson["stops"].toArray());
+    const QGradientStops stops =
+        parsePaintStops(paintJson["stops"].toArray(), opacity);
 
     const auto shadows = parseDropShadows(paintJson["shadows"].toArray());
 
@@ -109,6 +116,7 @@ std::optional<std::shared_ptr<Paint>> parsePaint(const QJsonObject &paintJson)
     if (function == "RADIAL_GRADIENT" || function == "radial-gradient")
     {
         return std::make_shared<RadialGradientPaint>(name, id, stops, repeat,
+                                                     paintJson["ellipse"].toBool(),
                                                      shadows);
     }
 
@@ -121,7 +129,8 @@ std::optional<std::shared_ptr<Paint>> parsePaint(const QJsonObject &paintJson)
             return std::nullopt;
         }
 
-        return std::make_shared<UrlPaint>(name, id, image, shadows);
+        return std::make_shared<UrlPaint>(name, id, image, shadows,
+                                          static_cast<float>(opacity));
     }
 
     return std::nullopt;

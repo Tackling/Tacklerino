@@ -102,7 +102,9 @@ QJsonObject normalizePaint(const QJsonObject &input)
     }
     const auto type = layers[0].toObject()["ty"].toObject();
     const auto typeName = type["__typename"].toString();
-    QJsonObject result{{"id", input["id"]}, {"name", input["name"]}};
+    QJsonObject result{{"id", input["id"]},
+                       {"name", input["name"]},
+                       {"opacity", layers[0].toObject()["opacity"]}};
 
     if (typeName == "PaintLayerTypeSingleColor")
     {
@@ -122,6 +124,7 @@ QJsonObject normalizePaint(const QJsonObject &input)
                                  : "radial-gradient";
         result["angle"] = type["angle"];
         result["repeat"] = type["repeating"];
+        result["ellipse"] = type["shape"].toString() == "ELLIPSE";
         QJsonArray stops;
         for (const auto &value : type["stops"].toArray())
         {
@@ -186,6 +189,10 @@ QJsonObject normalizePaint(const QJsonObject &input)
                     break;
                 }
             }
+        }
+        if (imageUrl.isEmpty())
+        {
+            return {};
         }
         result["function"] = "url";
         result["image_url"] = imageUrl;
