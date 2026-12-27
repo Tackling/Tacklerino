@@ -35,9 +35,9 @@
 #include <QSortFilterProxyModel>
 #include <QStandardItemModel>
 #include <QStyle>
+#include <QStyledItemDelegate>
 #include <QStyleOptionButton>
 #include <QStyleOptionViewItem>
-#include <QStyledItemDelegate>
 #include <QTabWidget>
 #include <QTimer>
 #include <QVBoxLayout>
@@ -72,8 +72,8 @@ public:
         const QRect row = option.rect.adjusted(4, 3, -4, -3);
         QStyleOptionButton radio;
         radio.rect = QRect(row.left(), row.center().y() - 7, 14, 14);
-        radio.state = QStyle::State_Enabled |
-                      (option.state & QStyle::State_MouseOver);
+        radio.state =
+            QStyle::State_Enabled | (option.state & QStyle::State_MouseOver);
         if (option.state & QStyle::State_Selected)
         {
             radio.state |= QStyle::State_On;
@@ -96,8 +96,7 @@ public:
         {
             painter->save();
             painter->setPen(option.palette.color(QPalette::Text));
-            painter->drawText(nameRect, Qt::AlignVCenter | Qt::AlignLeft,
-                              name);
+            painter->drawText(nameRect, Qt::AlignVCenter | Qt::AlignLeft, name);
             painter->restore();
             return;
         }
@@ -110,9 +109,9 @@ public:
                 auto pixmap = this->paintPreviewCache_.value(id);
                 if (pixmap.isNull() || index.data(LivePreviewRole).toBool())
                 {
-                    pixmap = paint->getPixmap(
-                        "Aa", option.font, QColor("#d8d8d8"),
-                        previewRect.size(), 1, 1);
+                    pixmap =
+                        paint->getPixmap("Aa", option.font, QColor("#d8d8d8"),
+                                         previewRect.size(), 1, 1);
                     if (!index.data(LivePreviewRole).toBool())
                     {
                         this->paintPreviewCache_.insert(id, pixmap);
@@ -126,12 +125,13 @@ public:
             const auto badge = getApp()->getSeventvBadges()->getKnownBadge(id);
             if (badge)
             {
-                const auto pixmap = (*badge)->images.getImage1()->pixmapOrLoad();
+                const auto pixmap =
+                    (*badge)->images.getImage1()->pixmapOrLoad();
                 if (pixmap)
                 {
-                    const auto imageRect = QRect(
-                        previewRect.left(), previewRect.center().y() - 14, 28,
-                        28);
+                    const auto imageRect =
+                        QRect(previewRect.left(), previewRect.center().y() - 14,
+                              28, 28);
                     painter->drawPixmap(
                         imageRect,
                         pixmap->scaled(imageRect.size(), Qt::KeepAspectRatio,
@@ -143,8 +143,8 @@ public:
         painter->setPen(option.palette.color(QPalette::Text));
         painter->drawText(
             nameRect, Qt::AlignVCenter | Qt::AlignLeft,
-            QFontMetrics(option.font).elidedText(name, Qt::ElideRight,
-                                                 nameRect.width()));
+            QFontMetrics(option.font)
+                .elidedText(name, Qt::ElideRight, nameRect.width()));
         painter->restore();
     }
 
@@ -172,10 +172,10 @@ void addCatalogItems(QStandardItemModel *model, const QJsonArray &catalog,
         const auto cosmetic = value.toObject();
         const auto id = cosmetic["id"].toString();
         const auto available =
-            paints ? static_cast<bool>(
-                         getApp()->getSeventvPaints()->getKnownPaint(id))
-                   : getApp()->getSeventvBadges()->getKnownBadge(id)
-                         .has_value();
+            paints
+                ? static_cast<bool>(
+                      getApp()->getSeventvPaints()->getKnownPaint(id))
+                : getApp()->getSeventvBadges()->getKnownBadge(id).has_value();
         if (!available)
         {
             continue;
@@ -185,14 +185,14 @@ void addCatalogItems(QStandardItemModel *model, const QJsonArray &catalog,
         item->setToolTip(cosmetic["name"].toString());
         if (paints)
         {
-            const auto layers =
-                cosmetic["data"].toObject()["layers"].toArray();
+            const auto layers = cosmetic["data"].toObject()["layers"].toArray();
             bool livePreview = false;
             if (!layers.isEmpty())
             {
-                livePreview =
-                    layers[0].toObject()["ty"].toObject()["__typename"]
-                        .toString() == "PaintLayerTypeImage";
+                livePreview = layers[0]
+                                  .toObject()["ty"]
+                                  .toObject()["__typename"]
+                                  .toString() == "PaintLayerTypeImage";
             }
             item->setData(livePreview, LivePreviewRole);
         }
@@ -221,7 +221,8 @@ LocalSevenTVPage::LocalSevenTVPage()
         "Choose a paint and badge to display for a Twitch username on this "
         "device. Other 7TV cosmetics remain visible when no local choice is "
         "set. Select a cosmetic to preview it; badge changes apply to new "
-        "messages.", this);
+        "messages.",
+        this);
     description->setWordWrap(true);
     layout->addWidget(description);
 
@@ -284,43 +285,40 @@ LocalSevenTVPage::LocalSevenTVPage()
     this->status_ = new QLabel(this);
     layout->addWidget(this->status_);
 
-    QObject::connect(this->search_, &QLineEdit::textChanged, this,
-                     [this](const QString &text) {
-                         this->paintFilter_->setFilterFixedString(text);
-                         this->badgeFilter_->setFilterFixedString(text);
-                         this->updateListSelection(
-                             this->paintList_, this->paintFilter_,
-                             this->selectedPaintID_);
-                         this->updateListSelection(
-                             this->badgeList_, this->badgeFilter_,
-                             this->selectedBadgeID_);
-                     });
-    QObject::connect(this->cosmeticTabs_, &QTabWidget::currentChanged, this,
-                     [this](int index) {
-                         this->search_->setPlaceholderText(
-                             index == 0 ? "Search paints by name"
-                                        : "Search badges by name");
-                     });
     QObject::connect(
-        this->paintList_->selectionModel(),
-        &QItemSelectionModel::currentChanged, this,
-        [this](const QModelIndex &current, const QModelIndex &) {
-            if (current.isValid())
-            {
-                this->selectedPaintID_ =
-                    current.data(CosmeticIdRole).toString();
-            }
+        this->search_, &QLineEdit::textChanged, this,
+        [this](const QString &text) {
+            this->paintFilter_->setFilterFixedString(text);
+            this->badgeFilter_->setFilterFixedString(text);
+            this->updateListSelection(this->paintList_, this->paintFilter_,
+                                      this->selectedPaintID_);
+            this->updateListSelection(this->badgeList_, this->badgeFilter_,
+                                      this->selectedBadgeID_);
         });
     QObject::connect(
-        this->badgeList_->selectionModel(),
-        &QItemSelectionModel::currentChanged, this,
-        [this](const QModelIndex &current, const QModelIndex &) {
-            if (current.isValid())
-            {
-                this->selectedBadgeID_ =
-                    current.data(CosmeticIdRole).toString();
-            }
+        this->cosmeticTabs_, &QTabWidget::currentChanged, this,
+        [this](int index) {
+            this->search_->setPlaceholderText(
+                index == 0 ? "Search paints by name" : "Search badges by name");
         });
+    QObject::connect(this->paintList_->selectionModel(),
+                     &QItemSelectionModel::currentChanged, this,
+                     [this](const QModelIndex &current, const QModelIndex &) {
+                         if (current.isValid())
+                         {
+                             this->selectedPaintID_ =
+                                 current.data(CosmeticIdRole).toString();
+                         }
+                     });
+    QObject::connect(this->badgeList_->selectionModel(),
+                     &QItemSelectionModel::currentChanged, this,
+                     [this](const QModelIndex &current, const QModelIndex &) {
+                         if (current.isValid())
+                         {
+                             this->selectedBadgeID_ =
+                                 current.data(CosmeticIdRole).toString();
+                         }
+                     });
     QObject::connect(this->targetUser_, &QLineEdit::textChanged, this,
                      [this](const QString &name) {
                          this->loadUserSelection(name);
@@ -333,10 +331,10 @@ LocalSevenTVPage::LocalSevenTVPage()
             return;
         }
 
-        auto rows = QJsonDocument::fromJson(
-                        getSettings()->localSevenTVCosmetics.getValue()
-                            .toUtf8())
-                        .array();
+        auto rows =
+            QJsonDocument::fromJson(
+                getSettings()->localSevenTVCosmetics.getValue().toUtf8())
+                .array();
         QJsonArray updated;
         for (const auto &value : rows)
         {
@@ -365,10 +363,10 @@ LocalSevenTVPage::LocalSevenTVPage()
             return;
         }
 
-        auto rows = QJsonDocument::fromJson(
-                        getSettings()->localSevenTVCosmetics.getValue()
-                            .toUtf8())
-                        .array();
+        auto rows =
+            QJsonDocument::fromJson(
+                getSettings()->localSevenTVCosmetics.getValue().toUtf8())
+                .array();
         QJsonArray updated;
         for (const auto &value : rows)
         {
@@ -404,8 +402,9 @@ LocalSevenTVPage::LocalSevenTVPage()
                     }
                     page->refreshButton_->setEnabled(true);
                     page->status_->setText(
-                        success ? "Cosmetics refreshed from 7TV."
-                                : "Refresh failed; keeping the current catalog.");
+                        success
+                            ? "Cosmetics refreshed from 7TV."
+                            : "Refresh failed; keeping the current catalog.");
                     page->refreshCatalog();
                 },
                 Qt::QueuedConnection);
@@ -461,8 +460,7 @@ bool LocalSevenTVPage::filterElements(const QString &query)
     const auto matchesModel = [&query](QStandardItemModel *model) {
         for (int row = 0; row < model->rowCount(); ++row)
         {
-            if (model->item(row)->text().contains(query,
-                                                  Qt::CaseInsensitive))
+            if (model->item(row)->text().contains(query, Qt::CaseInsensitive))
             {
                 return true;
             }
@@ -480,12 +478,10 @@ bool LocalSevenTVPage::filterElements(const QString &query)
         }
         return false;
     };
-    const bool paintMatch =
-        matchesModel(this->paintModel_) ||
-        matchesCatalog(getSeventvLocalPaintCatalog());
-    const bool badgeMatch =
-        matchesModel(this->badgeModel_) ||
-        matchesCatalog(getSeventvLocalBadgeCatalog());
+    const bool paintMatch = matchesModel(this->paintModel_) ||
+                            matchesCatalog(getSeventvLocalPaintCatalog());
+    const bool badgeMatch = matchesModel(this->badgeModel_) ||
+                            matchesCatalog(getSeventvLocalBadgeCatalog());
     if (paintMatch || badgeMatch)
     {
         this->cosmeticTabs_->setCurrentIndex(paintMatch ? 0 : 1);
@@ -520,10 +516,10 @@ void LocalSevenTVPage::loadUserSelection(const QString &userName)
     this->selectedPaintID_.clear();
     this->selectedBadgeID_.clear();
     const auto wanted = userName.trimmed();
-    const auto rows = QJsonDocument::fromJson(
-                          getSettings()->localSevenTVCosmetics.getValue()
-                              .toUtf8())
-                          .array();
+    const auto rows =
+        QJsonDocument::fromJson(
+            getSettings()->localSevenTVCosmetics.getValue().toUtf8())
+            .array();
     for (const auto &value : rows)
     {
         const auto row = value.toObject();
