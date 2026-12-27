@@ -146,8 +146,7 @@ QJsonObject normalizePaint(const QJsonObject &input)
             const auto image = value.toObject();
             const auto url = image["url"].toString();
             if (image["scale"].toInt() == 1 &&
-                image["frameCount"].toInt() > 1 &&
-                url.endsWith(".gif"))
+                image["frameCount"].toInt() > 1 && url.endsWith(".gif"))
             {
                 imageUrl = url;
                 break;
@@ -253,9 +252,8 @@ QJsonObject normalizeBadge(const QJsonObject &input)
         {"name", input["name"]},
         {"tooltip", input["description"]},
         {"host",
-         QJsonObject{
-             {"url", QStringLiteral("//cdn.7tv.app/badge/%1").arg(id)},
-             {"files", files}}}};
+         QJsonObject{{"url", QStringLiteral("//cdn.7tv.app/badge/%1").arg(id)},
+                     {"files", files}}}};
 }
 
 void registerCatalog(const QJsonObject &catalog)
