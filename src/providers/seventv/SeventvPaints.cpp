@@ -115,9 +115,8 @@ std::optional<std::shared_ptr<Paint>> parsePaint(const QJsonObject &paintJson)
 
     if (function == "RADIAL_GRADIENT" || function == "radial-gradient")
     {
-        return std::make_shared<RadialGradientPaint>(name, id, stops, repeat,
-                                                     paintJson["ellipse"].toBool(),
-                                                     shadows);
+        return std::make_shared<RadialGradientPaint>(
+            name, id, stops, repeat, paintJson["ellipse"].toBool(), shadows);
     }
 
     if (function == "URL" || function == "url")

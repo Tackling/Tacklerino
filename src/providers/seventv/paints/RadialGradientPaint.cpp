@@ -7,8 +7,8 @@
 namespace chatterino {
 
 RadialGradientPaint::RadialGradientPaint(
-    QString name, QString id, QGradientStops stops, bool repeat,
-    bool ellipse, std::vector<PaintDropShadow> dropShadows)
+    QString name, QString id, QGradientStops stops, bool repeat, bool ellipse,
+    std::vector<PaintDropShadow> dropShadows)
     : Paint(std::move(id))
     , name_(std::move(name))
     , stops_(std::move(stops))
