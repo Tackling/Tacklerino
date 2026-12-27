@@ -190,7 +190,8 @@ void addCatalogItems(QStandardItemModel *model, const QJsonArray &catalog,
             const auto layers = cosmetic["data"].toObject()["layers"].toArray();
             const bool livePreview = std::any_of(
                 layers.begin(), layers.end(), [](const QJsonValue &layer) {
-                    return layer.toObject()["ty"].toObject()["__typename"]
+                    return layer.toObject()["ty"]
+                               .toObject()["__typename"]
                                .toString() == "PaintLayerTypeImage";
                 });
             item->setData(livePreview, LivePreviewRole);

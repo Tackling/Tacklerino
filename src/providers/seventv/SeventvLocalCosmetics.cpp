@@ -125,22 +125,19 @@ QJsonObject normalizePaint(const QJsonObject &input)
                 continue;
             }
             normalizedLayer["function"] =
-                typeName == "PaintLayerTypeLinearGradient"
-                    ? "linear-gradient"
-                    : "radial-gradient";
+                typeName == "PaintLayerTypeLinearGradient" ? "linear-gradient"
+                                                           : "radial-gradient";
             normalizedLayer["angle"] = type["angle"];
             normalizedLayer["repeat"] = type["repeating"];
-            normalizedLayer["ellipse"] =
-                type["shape"].toString() == "ELLIPSE";
+            normalizedLayer["ellipse"] = type["shape"].toString() == "ELLIPSE";
             QJsonArray stops;
             for (const auto &value : sourceStops)
             {
                 const auto stop = value.toObject();
                 stops.append(QJsonObject{
                     {"at", stop["at"]},
-                    {"color",
-                     int(colorValue(stop["color"].toObject()["hex"]
-                                        .toString()))},
+                    {"color", int(colorValue(
+                                  stop["color"].toObject()["hex"].toString()))},
                 });
             }
             normalizedLayer["stops"] = stops;
