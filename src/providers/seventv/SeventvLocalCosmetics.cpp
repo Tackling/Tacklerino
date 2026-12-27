@@ -136,20 +136,49 @@ QJsonObject normalizePaint(const QJsonObject &input)
     }
     else if (typeName == "PaintLayerTypeImage")
     {
+        const auto images = type["images"].toArray();
         QString imageUrl;
-        for (const auto &value : type["images"].toArray())
+        for (const auto &value : images)
         {
             const auto image = value.toObject();
+            const auto url = image["url"].toString();
             if (image["scale"].toInt() == 1 &&
-                image["url"].toString().contains("static"))
+                image["frameCount"].toInt() > 1 &&
+                url.endsWith(".gif"))
             {
-                imageUrl = image["url"].toString();
+                imageUrl = url;
                 break;
             }
         }
         if (imageUrl.isEmpty())
         {
-            for (const auto &value : type["images"].toArray())
+            for (const auto &value : images)
+            {
+                const auto image = value.toObject();
+                if (image["scale"].toInt() == 1 &&
+                    image["frameCount"].toInt() > 1)
+                {
+                    imageUrl = image["url"].toString();
+                    break;
+                }
+            }
+        }
+        if (imageUrl.isEmpty())
+        {
+            for (const auto &value : images)
+            {
+                const auto image = value.toObject();
+                if (image["scale"].toInt() == 1 &&
+                    image["url"].toString().contains("static"))
+                {
+                    imageUrl = image["url"].toString();
+                    break;
+                }
+            }
+        }
+        if (imageUrl.isEmpty())
+        {
+            for (const auto &value : images)
             {
                 if (value.toObject()["scale"].toInt() == 1)
                 {
@@ -218,7 +247,7 @@ QJsonObject normalizeBadge(const QJsonObject &input)
         {"tooltip", input["description"]},
         {"host",
          QJsonObject{
-             {"url", QStringLiteral("https://cdn.7tv.app/badge/%1").arg(id)},
+             {"url", QStringLiteral("//cdn.7tv.app/badge/%1").arg(id)},
              {"files", files}}}};
 }
 

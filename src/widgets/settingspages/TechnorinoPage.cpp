@@ -219,19 +219,21 @@ void TechnorinoPage::initLayout(GeneralPageView &layout)
             paint->getPixmap("PreviewUser", paintPreview->font(),
                              QColor("#d8d8d8"), QSizeF(220, 36), 1, 1));
     };
+
     auto *paintPreviewTimer = new QTimer(this);
-    paintPreviewTimer->setInterval(1000);
+    paintPreviewTimer->setInterval(100);
     QObject::connect(paintPreviewTimer, &QTimer::timeout, this,
-                     [this, renderPaintPreview, paintPreviewTimer] {
-                         renderPaintPreview();
-                         if (++this->paintPreviewAttempts_ >= 10)
+                     [paintCombo, renderPaintPreview, paintPreviewTimer] {
+                         if (paintCombo->currentData().toString().isEmpty())
                          {
                              paintPreviewTimer->stop();
+                             return;
                          }
+                         renderPaintPreview();
                      });
     QObject::connect(paintCombo,
                      QOverload<int>::of(&QComboBox::currentIndexChanged), this,
-                     [this, paintCombo, renderPaintPreview, paintPreviewTimer] {
+                     [paintCombo, renderPaintPreview, paintPreviewTimer] {
                          renderPaintPreview();
                          if (paintCombo->currentData().toString().isEmpty())
                          {
@@ -239,7 +241,6 @@ void TechnorinoPage::initLayout(GeneralPageView &layout)
                          }
                          else
                          {
-                             this->paintPreviewAttempts_ = 0;
                              paintPreviewTimer->start();
                          }
                      });
@@ -254,11 +255,10 @@ void TechnorinoPage::initLayout(GeneralPageView &layout)
     badgePreviewLayout->addStretch();
     cosmeticLayout->addLayout(badgePreviewLayout);
     auto *badgePreviewTimer = new QTimer(this);
-    badgePreviewTimer->setInterval(200);
+    badgePreviewTimer->setInterval(100);
     QObject::connect(
         badgePreviewTimer, &QTimer::timeout, this,
-        [this, badgeCombo, badgeImagePreview, badgeNamePreview,
-         badgePreviewTimer] {
+        [badgeCombo, badgeImagePreview, badgeNamePreview, badgePreviewTimer] {
             const auto badge = getApp()->getSeventvBadges()->getKnownBadge(
                 badgeCombo->currentData().toString());
             if (!badge)
@@ -274,12 +274,19 @@ void TechnorinoPage::initLayout(GeneralPageView &layout)
             {
                 badgeImagePreview->setPixmap(pixmap->scaled(
                     28, 28, Qt::KeepAspectRatio, Qt::SmoothTransformation));
-                badgePreviewTimer->stop();
+                if (!(*badge)->images.getImage1()->animated())
+                {
+                    badgePreviewTimer->stop();
+                }
             }
-            else if (++this->badgePreviewAttempts_ >= 20)
+            else if ((*badge)->images.getImage1()->isEmpty())
             {
                 badgeNamePreview->setText("Preview unavailable");
                 badgePreviewTimer->stop();
+            }
+            else
+            {
+                badgeNamePreview->setText("Loading badge preview…");
             }
         });
     QObject::connect(
@@ -293,8 +300,7 @@ void TechnorinoPage::initLayout(GeneralPageView &layout)
                 badgePreviewTimer->stop();
                 return;
             }
-            badgeNamePreview->setText(badgeCombo->currentText());
-            this->badgePreviewAttempts_ = 0;
+            badgeNamePreview->setText("Loading badge preview…");
             badgePreviewTimer->start();
         });
     renderPaintPreview();
