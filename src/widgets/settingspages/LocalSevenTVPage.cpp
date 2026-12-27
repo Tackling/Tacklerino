@@ -42,6 +42,8 @@
 #include <QTimer>
 #include <QVBoxLayout>
 
+#include <algorithm>
+
 namespace {
 
 using namespace chatterino;
@@ -186,14 +188,11 @@ void addCatalogItems(QStandardItemModel *model, const QJsonArray &catalog,
         if (paints)
         {
             const auto layers = cosmetic["data"].toObject()["layers"].toArray();
-            bool livePreview = false;
-            if (!layers.isEmpty())
-            {
-                livePreview = layers[0]
-                                  .toObject()["ty"]
-                                  .toObject()["__typename"]
-                                  .toString() == "PaintLayerTypeImage";
-            }
+            const bool livePreview = std::any_of(
+                layers.begin(), layers.end(), [](const QJsonValue &layer) {
+                    return layer.toObject()["ty"].toObject()["__typename"]
+                               .toString() == "PaintLayerTypeImage";
+                });
             item->setData(livePreview, LivePreviewRole);
         }
         items.append(item);

@@ -12,6 +12,7 @@
 #include "util/PostToThread.hpp"
 #include "util/Variant.hpp"
 
+#include <QPainter>
 #include <QUrlQuery>
 
 #include <algorithm>
@@ -90,21 +91,16 @@ std::vector<PaintDropShadow> parseDropShadows(const QJsonArray &dropShadows)
     return parsedDropShadows;
 }
 
-std::optional<std::shared_ptr<Paint>> parsePaint(const QJsonObject &paintJson)
+std::optional<std::shared_ptr<Paint>> parsePaintLayer(
+    const QJsonObject &paintJson, const QString &name, const QString &id,
+    const std::vector<PaintDropShadow> &shadows, qreal opacity)
 {
-    const QString name = paintJson["name"].toString();
-    const QString id = paintJson["id"].toString();
-
     const auto color = parsePaintColor(paintJson["color"]);
     const bool repeat = paintJson["repeat"].toBool();
     const float angle = (float)paintJson["angle"].toDouble();
-    const qreal opacity =
-        std::clamp(paintJson["opacity"].toDouble(1), 0.0, 1.0);
 
     const QGradientStops stops =
         parsePaintStops(paintJson["stops"].toArray(), opacity);
-
-    const auto shadows = parseDropShadows(paintJson["shadows"].toArray());
 
     const QString function = paintJson["function"].toString();
     if (function == "LINEAR_GRADIENT" || function == "linear-gradient")
@@ -133,6 +129,100 @@ std::optional<std::shared_ptr<Paint>> parsePaint(const QJsonObject &paintJson)
     }
 
     return std::nullopt;
+}
+
+class LayeredPaint final : public Paint
+{
+public:
+    struct Layer {
+        std::shared_ptr<Paint> paint;
+        qreal opacity;
+    };
+
+    LayeredPaint(QString id, std::vector<Layer> layers,
+                 std::vector<PaintDropShadow> dropShadows)
+        : Paint(std::move(id))
+        , layers_(std::move(layers))
+        , dropShadows_(std::move(dropShadows))
+    {
+    }
+
+    QBrush asBrush(QColor userColor, QRectF drawingRect) const override
+    {
+        if (this->layers_.empty())
+        {
+            return QBrush(userColor);
+        }
+        return this->layers_.front().paint->asBrush(userColor, drawingRect);
+    }
+
+    const std::vector<PaintDropShadow> &getDropShadows() const override
+    {
+        return this->dropShadows_;
+    }
+
+    bool animated() const override
+    {
+        return std::any_of(
+            this->layers_.begin(), this->layers_.end(),
+            [](const Layer &layer) { return layer.paint->animated(); });
+    }
+
+protected:
+    void drawText(QPainter &painter, const QString &text, const QFont &font,
+                  QColor userColor, const QRectF &drawingRect) const override
+    {
+        if (this->layers_.empty())
+        {
+            Paint::drawText(painter, text, font, userColor, drawingRect);
+            return;
+        }
+
+        for (const auto &layer : this->layers_)
+        {
+            painter.save();
+            painter.setOpacity(painter.opacity() * layer.opacity);
+            QPen pen;
+            pen.setBrush(layer.paint->asBrush(userColor, drawingRect));
+            painter.setPen(pen);
+            painter.setFont(font);
+            painter.drawText(drawingRect, text,
+                             QTextOption(Qt::AlignLeft | Qt::AlignTop));
+            painter.restore();
+        }
+    }
+
+private:
+    const std::vector<Layer> layers_;
+    const std::vector<PaintDropShadow> dropShadows_;
+};
+
+std::optional<std::shared_ptr<Paint>> parsePaint(const QJsonObject &paintJson)
+{
+    const QString name = paintJson["name"].toString();
+    const QString id = paintJson["id"].toString();
+    const auto shadows = parseDropShadows(paintJson["shadows"].toArray());
+
+    if (paintJson["layers"].isArray())
+    {
+        std::vector<LayeredPaint::Layer> layers;
+        for (const auto &value : paintJson["layers"].toArray())
+        {
+            const auto layer = value.toObject();
+            const auto opacity =
+                std::clamp(layer["opacity"].toDouble(1), 0.0, 1.0);
+            auto paint = parsePaintLayer(layer, name, id, {}, 1);
+            if (paint)
+            {
+                layers.push_back({*paint, opacity});
+            }
+        }
+        return std::make_shared<LayeredPaint>(id, std::move(layers), shadows);
+    }
+
+    const auto opacity =
+        std::clamp(paintJson["opacity"].toDouble(1), 0.0, 1.0);
+    return parsePaintLayer(paintJson, name, id, shadows, opacity);
 }
 
 }  // namespace

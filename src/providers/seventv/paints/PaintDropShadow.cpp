@@ -17,7 +17,7 @@ PaintDropShadow::PaintDropShadow(float xOffset, float yOffset, float radius,
 
 bool PaintDropShadow::isValid() const
 {
-    return radius_ > 0;
+    return radius_ >= 0 && color_.alpha() > 0;
 }
 
 PaintDropShadow PaintDropShadow::scaled(float scale) const

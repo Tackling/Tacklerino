@@ -14,7 +14,10 @@
 #include <QJsonObject>
 #include <QTimer>
 
+#include <algorithm>
 #include <cstdint>
+#include <cstdlib>
+#include <limits>
 #include <mutex>
 
 namespace chatterino {
@@ -95,110 +98,97 @@ uint32_t colorValue(const QString &hex)
 QJsonObject normalizePaint(const QJsonObject &input)
 {
     const auto data = input["data"].toObject();
-    const auto layers = data["layers"].toArray();
-    if (layers.isEmpty())
+    QJsonArray normalizedLayers;
+    for (const auto &layerValue : data["layers"].toArray())
     {
-        return {};
-    }
-    const auto type = layers[0].toObject()["ty"].toObject();
-    const auto typeName = type["__typename"].toString();
-    QJsonObject result{{"id", input["id"]},
-                       {"name", input["name"]},
-                       {"opacity", layers[0].toObject()["opacity"]}};
+        const auto layer = layerValue.toObject();
+        const auto type = layer["ty"].toObject();
+        const auto typeName = type["__typename"].toString();
+        QJsonObject normalizedLayer{{"opacity", layer["opacity"]}};
 
-    if (typeName == "PaintLayerTypeSingleColor")
-    {
-        result["function"] = "linear-gradient";
-        const auto color =
-            int(colorValue(type["color"].toObject()["hex"].toString()));
-        result["stops"] = QJsonArray{
-            QJsonObject{{"at", 0}, {"color", color}},
-            QJsonObject{{"at", 1}, {"color", color}},
-        };
-    }
-    else if (typeName == "PaintLayerTypeLinearGradient" ||
-             typeName == "PaintLayerTypeRadialGradient")
-    {
-        result["function"] = typeName == "PaintLayerTypeLinearGradient"
-                                 ? "linear-gradient"
-                                 : "radial-gradient";
-        result["angle"] = type["angle"];
-        result["repeat"] = type["repeating"];
-        result["ellipse"] = type["shape"].toString() == "ELLIPSE";
-        QJsonArray stops;
-        for (const auto &value : type["stops"].toArray())
+        if (typeName == "PaintLayerTypeSingleColor")
         {
-            auto stop = value.toObject();
-            stops.append(QJsonObject{
-                {"at", stop["at"]},
-                {"color",
-                 int(colorValue(stop["color"].toObject()["hex"].toString()))},
-            });
+            normalizedLayer["function"] = "linear-gradient";
+            const auto color =
+                int(colorValue(type["color"].toObject()["hex"].toString()));
+            normalizedLayer["stops"] = QJsonArray{
+                QJsonObject{{"at", 0}, {"color", color}},
+                QJsonObject{{"at", 1}, {"color", color}},
+            };
         }
-        result["stops"] = stops;
-    }
-    else if (typeName == "PaintLayerTypeImage")
-    {
-        const auto images = type["images"].toArray();
-        QString imageUrl;
-        for (const auto &value : images)
+        else if (typeName == "PaintLayerTypeLinearGradient" ||
+                 typeName == "PaintLayerTypeRadialGradient")
         {
-            const auto image = value.toObject();
-            const auto url = image["url"].toString();
-            if (image["scale"].toInt() == 1 &&
-                image["frameCount"].toInt() > 1 && url.endsWith(".gif"))
+            const auto sourceStops = type["stops"].toArray();
+            if (sourceStops.isEmpty())
             {
-                imageUrl = url;
-                break;
+                continue;
             }
+            normalizedLayer["function"] =
+                typeName == "PaintLayerTypeLinearGradient"
+                    ? "linear-gradient"
+                    : "radial-gradient";
+            normalizedLayer["angle"] = type["angle"];
+            normalizedLayer["repeat"] = type["repeating"];
+            normalizedLayer["ellipse"] =
+                type["shape"].toString() == "ELLIPSE";
+            QJsonArray stops;
+            for (const auto &value : sourceStops)
+            {
+                const auto stop = value.toObject();
+                stops.append(QJsonObject{
+                    {"at", stop["at"]},
+                    {"color",
+                     int(colorValue(stop["color"].toObject()["hex"]
+                                        .toString()))},
+                });
+            }
+            normalizedLayer["stops"] = stops;
         }
-        if (imageUrl.isEmpty())
+        else if (typeName == "PaintLayerTypeImage")
         {
+            const auto images = type["images"].toArray();
+            const bool animated = std::any_of(
+                images.begin(), images.end(), [](const QJsonValue &image) {
+                    return image.toObject()["frameCount"].toInt() > 1;
+                });
+            QString imageUrl;
+            int bestScaleDistance = std::numeric_limits<int>::max();
             for (const auto &value : images)
             {
                 const auto image = value.toObject();
-                if (image["scale"].toInt() == 1 &&
-                    image["frameCount"].toInt() > 1)
+                const auto url = image["url"].toString();
+                if (url.isEmpty() ||
+                    (image["frameCount"].toInt() > 1) != animated)
                 {
-                    imageUrl = image["url"].toString();
+                    continue;
+                }
+
+                const auto scale = image["scale"].toInt();
+                if (scale == 1)
+                {
+                    imageUrl = url;
                     break;
                 }
+                if (scale > 0 && std::abs(scale - 1) < bestScaleDistance)
+                {
+                    bestScaleDistance = std::abs(scale - 1);
+                    imageUrl = url;
+                }
             }
-        }
-        if (imageUrl.isEmpty())
-        {
-            for (const auto &value : images)
+            if (imageUrl.isEmpty())
             {
-                const auto image = value.toObject();
-                if (image["scale"].toInt() == 1 &&
-                    image["url"].toString().contains("static"))
-                {
-                    imageUrl = image["url"].toString();
-                    break;
-                }
+                continue;
             }
+            normalizedLayer["function"] = "url";
+            normalizedLayer["image_url"] = imageUrl;
         }
-        if (imageUrl.isEmpty())
+        else
         {
-            for (const auto &value : images)
-            {
-                if (value.toObject()["scale"].toInt() == 1)
-                {
-                    imageUrl = value.toObject()["url"].toString();
-                    break;
-                }
-            }
+            continue;
         }
-        if (imageUrl.isEmpty())
-        {
-            return {};
-        }
-        result["function"] = "url";
-        result["image_url"] = imageUrl;
-    }
-    else
-    {
-        return {};
+
+        normalizedLayers.append(normalizedLayer);
     }
 
     QJsonArray shadows;
@@ -213,8 +203,10 @@ QJsonObject normalizePaint(const QJsonObject &input)
              int(colorValue(shadow["color"].toObject()["hex"].toString()))},
         });
     }
-    result["shadows"] = shadows;
-    return result;
+    return {{"id", input["id"]},
+            {"name", input["name"]},
+            {"layers", normalizedLayers},
+            {"shadows", shadows}};
 }
 
 QJsonObject normalizeBadge(const QJsonObject &input)
