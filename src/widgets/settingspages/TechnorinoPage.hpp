@@ -2,12 +2,6 @@
 
 #include "widgets/settingspages/SettingsPage.hpp"
 
-#include <QtGlobal>
-
-class QLabel;
-class QCheckBox;
-class QComboBox;
-
 namespace chatterino {
 
 class GeneralPageView;
@@ -31,7 +25,6 @@ private:
 
     DescriptionLabel *cachePath_{};
     GeneralPageView *view_{};
-    quint64 localCatalogRevision_{};
 };
 
 }  // namespace chatterino

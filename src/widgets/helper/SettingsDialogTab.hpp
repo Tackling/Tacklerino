@@ -24,7 +24,8 @@ enum class SettingsTabId {
     Highlights,
     Moderation,
     About,
-    Technorino
+    Technorino,
+    LocalSevenTV
 };
 
 class SettingsDialogTab : public BaseWidget
