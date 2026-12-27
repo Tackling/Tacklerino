@@ -91,9 +91,12 @@ public:
         const auto name = index.data(Qt::DisplayRole).toString();
         const QRect previewRect(row.left() + 22, row.top() + 4, 56,
                                 row.height() - 8);
-        const QRect nameRect(previewRect.right() + 6, row.top(),
-                             row.right() - previewRect.right() - 6,
-                             row.height());
+        const QRect nameRect(
+            this->paints_ ? row.left() + 22 : previewRect.right() + 6,
+            row.top(),
+            row.right() -
+                (this->paints_ ? row.left() + 22 : previewRect.right() + 6) + 1,
+            row.height());
         if (id.isEmpty())
         {
             painter->save();
@@ -108,18 +111,27 @@ public:
             const auto paint = getApp()->getSeventvPaints()->getKnownPaint(id);
             if (paint)
             {
+                const auto previewHeight = std::min(
+                    nameRect.height(), QFontMetrics(option.font).height() + 12);
+                const QRect previewTextRect(
+                    nameRect.left(), nameRect.center().y() - previewHeight / 2,
+                    nameRect.width(), previewHeight);
                 auto pixmap = this->paintPreviewCache_.value(id);
                 if (pixmap.isNull() || index.data(LivePreviewRole).toBool())
                 {
-                    pixmap =
-                        paint->getPixmap("Aa", option.font, QColor("#d8d8d8"),
-                                         previewRect.size(), 1, 1);
+                    const auto previewName =
+                        QFontMetrics(option.font)
+                            .elidedText(name, Qt::ElideRight, nameRect.width());
+                    pixmap = paint->getPixmap(previewName, option.font,
+                                              QColor("#d8d8d8"),
+                                              previewTextRect.size(), 1, 1);
                     if (!index.data(LivePreviewRole).toBool())
                     {
                         this->paintPreviewCache_.insert(id, pixmap);
                     }
                 }
-                painter->drawPixmap(previewRect, pixmap);
+                painter->drawPixmap(previewTextRect.topLeft(), pixmap);
+                return;
             }
         }
         else
@@ -156,6 +168,11 @@ public:
         return {230, 46};
     }
 
+    void clearPreviewCache() const
+    {
+        this->paintPreviewCache_.clear();
+    }
+
 private:
     bool paints_;
     mutable QHash<QString, QPixmap> paintPreviewCache_;
@@ -173,12 +190,8 @@ void addCatalogItems(QStandardItemModel *model, const QJsonArray &catalog,
     {
         const auto cosmetic = value.toObject();
         const auto id = cosmetic["id"].toString();
-        const auto available =
-            paints
-                ? static_cast<bool>(
-                      getApp()->getSeventvPaints()->getKnownPaint(id))
-                : getApp()->getSeventvBadges()->getKnownBadge(id).has_value();
-        if (!available)
+        if (!paints &&
+            !getApp()->getSeventvBadges()->getKnownBadge(id).has_value())
         {
             continue;
         }
@@ -495,6 +508,8 @@ void LocalSevenTVPage::refreshCatalog()
 {
     this->catalogRevision_ = getSeventvLocalCatalogRevision();
     this->catalogInitialized_ = true;
+    static_cast<CosmeticDelegate *>(this->paintList_->itemDelegate())
+        ->clearPreviewCache();
     this->paintModel_->clear();
     this->badgeModel_->clear();
     addCatalogItems(this->paintModel_, getSeventvLocalPaintCatalog(), true);

@@ -7,6 +7,7 @@
 #include <private/qpixmapfilter_p.h>
 #include <QLabel>
 #include <QPainter>
+#include <QPixmap>
 
 namespace chatterino {
 
@@ -39,34 +40,10 @@ QPixmap Paint::getPixmap(const QString &text, const QFont &font,
     }
 
     this->drawText(pixmapPainter, nametagText, font, userColor,
-                   nametagBoundingRect);
+                   nametagBoundingRect, scale, dpr);
     pixmapPainter.end();
 
-    if (!this->getDropShadows().empty() &&
-        getSettings()->displaySevenTVPaintShadows)
-    {
-        QPixmap outMap((size * dpr).toSize());
-        outMap.setDevicePixelRatio(dpr);
-        for (const auto &shadow : this->getDropShadows())
-        {
-            if (!shadow.isValid())
-            {
-                continue;
-            }
-            outMap.fill(Qt::transparent);
-
-            {
-                QPainter outPainter(&outMap);
-                auto scaled = shadow.scaled(
-                    scale / static_cast<float>(outMap.devicePixelRatio()));
-
-                QPixmapDropShadowFilter filter;
-                scaled.apply(filter);
-                filter.draw(&outPainter, {0, 0}, pixmap);
-            }
-            outMap.swap(pixmap);
-        }
-    }
+    Paint::applyDropShadows(pixmap, this->getDropShadows(), scale, dpr);
 
     if (drawColon)
     {
@@ -87,7 +64,8 @@ QPixmap Paint::getPixmap(const QString &text, const QFont &font,
 }
 
 void Paint::drawText(QPainter &painter, const QString &text, const QFont &font,
-                     QColor userColor, const QRectF &drawingRect) const
+                     QColor userColor, const QRectF &drawingRect, float,
+                     float) const
 {
     QPen pen;
     pen.setBrush(this->asBrush(userColor, drawingRect));
@@ -95,6 +73,38 @@ void Paint::drawText(QPainter &painter, const QString &text, const QFont &font,
     painter.setFont(font);
     painter.drawText(drawingRect, text,
                      QTextOption(Qt::AlignLeft | Qt::AlignTop));
+}
+
+void Paint::applyDropShadows(QPixmap &pixmap,
+                             const std::vector<PaintDropShadow> &dropShadows,
+                             float scale, float dpr)
+{
+    if (dropShadows.empty() || !getSettings()->displaySevenTVPaintShadows)
+    {
+        return;
+    }
+
+    QPixmap outMap(pixmap.size());
+    outMap.setDevicePixelRatio(dpr);
+    for (const auto &shadow : dropShadows)
+    {
+        if (!shadow.isValid())
+        {
+            continue;
+        }
+        outMap.fill(Qt::transparent);
+
+        {
+            QPainter outPainter(&outMap);
+            auto scaled = shadow.scaled(
+                scale / static_cast<float>(outMap.devicePixelRatio()));
+
+            QPixmapDropShadowFilter filter;
+            scaled.apply(filter);
+            filter.draw(&outPainter, {0, 0}, pixmap);
+        }
+        outMap.swap(pixmap);
+    }
 }
 
 QColor Paint::overlayColors(QColor background, QColor foreground)

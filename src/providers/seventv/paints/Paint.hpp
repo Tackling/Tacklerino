@@ -8,6 +8,7 @@
 #include <vector>
 
 class QPainter;
+class QPixmap;
 
 namespace chatterino {
 
@@ -35,7 +36,11 @@ public:
 protected:
     virtual void drawText(QPainter &painter, const QString &text,
                           const QFont &font, QColor userColor,
-                          const QRectF &drawingRect) const;
+                          const QRectF &drawingRect, float scale,
+                          float dpr) const;
+    static void applyDropShadows(
+        QPixmap &pixmap, const std::vector<PaintDropShadow> &dropShadows,
+        float scale, float dpr);
 
     static QColor overlayColors(QColor background, QColor foreground);
     static qreal offsetRepeatingStopPosition(qreal position,
