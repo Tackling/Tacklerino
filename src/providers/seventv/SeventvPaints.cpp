@@ -13,6 +13,7 @@
 #include "util/Variant.hpp"
 
 #include <QPainter>
+#include <QPixmap>
 #include <QUrlQuery>
 
 #include <algorithm>
@@ -158,7 +159,8 @@ public:
 
     const std::vector<PaintDropShadow> &getDropShadows() const override
     {
-        return this->dropShadows_;
+        static const std::vector<PaintDropShadow> noShadows;
+        return noShadows;
     }
 
     bool animated() const override
@@ -171,24 +173,51 @@ public:
 
 protected:
     void drawText(QPainter &painter, const QString &text, const QFont &font,
-                  QColor userColor, const QRectF &drawingRect) const override
+                  QColor userColor, const QRectF &drawingRect, float scale,
+                  float dpr) const override
     {
+        const QRectF layerRect(QPointF{}, drawingRect.size());
+        auto drawLayer = [&](QPainter &target, const Layer &layer) {
+            QPen pen;
+            pen.setBrush(layer.paint->asBrush(userColor, layerRect));
+            target.setPen(pen);
+            target.setFont(font);
+            target.drawText(layerRect, text,
+                            QTextOption(Qt::AlignLeft | Qt::AlignTop));
+        };
+
         if (this->layers_.empty())
         {
-            Paint::drawText(painter, text, font, userColor, drawingRect);
+            QPixmap layerPixmap((drawingRect.size() * dpr).toSize());
+            layerPixmap.setDevicePixelRatio(dpr);
+            layerPixmap.fill(Qt::transparent);
+            {
+                QPainter layerPainter(&layerPixmap);
+                Paint::drawText(layerPainter, text, font, userColor, layerRect,
+                                scale, dpr);
+            }
+            Paint::applyDropShadows(layerPixmap, this->dropShadows_, scale,
+                                    dpr);
+            painter.drawPixmap(drawingRect.topLeft(), layerPixmap);
             return;
         }
 
-        for (const auto &layer : this->layers_)
+        QPixmap firstLayer((drawingRect.size() * dpr).toSize());
+        firstLayer.setDevicePixelRatio(dpr);
+        firstLayer.fill(Qt::transparent);
+        {
+            QPainter firstPainter(&firstLayer);
+            firstPainter.setOpacity(this->layers_.front().opacity);
+            drawLayer(firstPainter, this->layers_.front());
+        }
+        Paint::applyDropShadows(firstLayer, this->dropShadows_, scale, dpr);
+        painter.drawPixmap(drawingRect.topLeft(), firstLayer);
+
+        for (size_t i = 1; i < this->layers_.size(); ++i)
         {
             painter.save();
-            painter.setOpacity(painter.opacity() * layer.opacity);
-            QPen pen;
-            pen.setBrush(layer.paint->asBrush(userColor, drawingRect));
-            painter.setPen(pen);
-            painter.setFont(font);
-            painter.drawText(drawingRect, text,
-                             QTextOption(Qt::AlignLeft | Qt::AlignTop));
+            painter.setOpacity(painter.opacity() * this->layers_[i].opacity);
+            drawLayer(painter, this->layers_[i]);
             painter.restore();
         }
     }
@@ -293,10 +322,7 @@ std::shared_ptr<Paint> SeventvPaints::getKnownPaint(
 void SeventvPaints::addPaint(const QJsonObject &paintJson)
 {
     const auto paintID = paintJson["id"].toString();
-
-    std::unique_lock lock(this->mutex_);
-
-    if (this->knownPaints_.contains(paintID))
+    if (paintID.isEmpty())
     {
         return;
     }
@@ -307,8 +333,38 @@ void SeventvPaints::addPaint(const QJsonObject &paintJson)
         return;
     }
 
-    DebugCount::increase(DebugObject::SeventvPaints);
-    this->knownPaints_[paintID] = *paint;
+    bool updated = false;
+    {
+        std::unique_lock lock(this->mutex_);
+        const bool inserted =
+            this->knownPaints_.insert_or_assign(paintID, *paint).second;
+        if (inserted)
+        {
+            DebugCount::increase(DebugObject::SeventvPaints);
+            return;
+        }
+
+        const auto updateAssignments = [&](auto &assignments) {
+            for (auto &[userName, assignedPaint] : assignments)
+            {
+                if (assignedPaint->id == paintID)
+                {
+                    assignedPaint = *paint;
+                    updated = true;
+                }
+            }
+        };
+        updateAssignments(this->localTwitchPaintMap_);
+        updateAssignments(this->twitchPaintMap_);
+        updateAssignments(this->kickPaintMap_);
+    }
+
+    if (updated)
+    {
+        postToThread([] {
+            getApp()->getWindows()->invalidateChannelViewBuffers();
+        });
+    }
 }
 
 void SeventvPaints::assignPaintToUsers(
