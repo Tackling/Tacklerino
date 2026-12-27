@@ -163,9 +163,10 @@ public:
 
     bool animated() const override
     {
-        return std::any_of(
-            this->layers_.begin(), this->layers_.end(),
-            [](const Layer &layer) { return layer.paint->animated(); });
+        return std::any_of(this->layers_.begin(), this->layers_.end(),
+                           [](const Layer &layer) {
+                               return layer.paint->animated();
+                           });
     }
 
 protected:
@@ -220,8 +221,7 @@ std::optional<std::shared_ptr<Paint>> parsePaint(const QJsonObject &paintJson)
         return std::make_shared<LayeredPaint>(id, std::move(layers), shadows);
     }
 
-    const auto opacity =
-        std::clamp(paintJson["opacity"].toDouble(1), 0.0, 1.0);
+    const auto opacity = std::clamp(paintJson["opacity"].toDouble(1), 0.0, 1.0);
     return parsePaintLayer(paintJson, name, id, shadows, opacity);
 }
 
