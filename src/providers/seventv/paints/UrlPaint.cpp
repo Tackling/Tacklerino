@@ -7,10 +7,11 @@
 namespace chatterino {
 
 UrlPaint::UrlPaint(QString name, QString id, ImagePtr image,
-                   std::vector<PaintDropShadow> dropShadows)
+                   std::vector<PaintDropShadow> dropShadows, float opacity)
     : Paint(std::move(id))
     , name_(std::move(name))
     , image_(std::move(image))
+    , opacity_(opacity)
     , dropShadows_(std::move(dropShadows))
 {
 }
@@ -28,6 +29,7 @@ QBrush UrlPaint::asBrush(const QColor userColor, const QRectF drawingRect) const
         target.fill(userColor);
         {
             QPainter painter(&target);
+            painter.setOpacity(this->opacity_);
             painter.drawPixmap(target.rect(), *paintPixmap,
                                paintPixmap->rect());
         }

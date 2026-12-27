@@ -102,7 +102,9 @@ QJsonObject normalizePaint(const QJsonObject &input)
     }
     const auto type = layers[0].toObject()["ty"].toObject();
     const auto typeName = type["__typename"].toString();
-    QJsonObject result{{"id", input["id"]}, {"name", input["name"]}};
+    QJsonObject result{{"id", input["id"]},
+                       {"name", input["name"]},
+                       {"opacity", layers[0].toObject()["opacity"]}};
 
     if (typeName == "PaintLayerTypeSingleColor")
     {
@@ -122,6 +124,7 @@ QJsonObject normalizePaint(const QJsonObject &input)
                                  : "radial-gradient";
         result["angle"] = type["angle"];
         result["repeat"] = type["repeating"];
+        result["ellipse"] = type["shape"].toString() == "ELLIPSE";
         QJsonArray stops;
         for (const auto &value : type["stops"].toArray())
         {
@@ -143,8 +146,7 @@ QJsonObject normalizePaint(const QJsonObject &input)
             const auto image = value.toObject();
             const auto url = image["url"].toString();
             if (image["scale"].toInt() == 1 &&
-                image["frameCount"].toInt() > 1 &&
-                url.endsWith(".gif"))
+                image["frameCount"].toInt() > 1 && url.endsWith(".gif"))
             {
                 imageUrl = url;
                 break;
@@ -186,6 +188,10 @@ QJsonObject normalizePaint(const QJsonObject &input)
                     break;
                 }
             }
+        }
+        if (imageUrl.isEmpty())
+        {
+            return {};
         }
         result["function"] = "url";
         result["image_url"] = imageUrl;
@@ -246,9 +252,8 @@ QJsonObject normalizeBadge(const QJsonObject &input)
         {"name", input["name"]},
         {"tooltip", input["description"]},
         {"host",
-         QJsonObject{
-             {"url", QStringLiteral("//cdn.7tv.app/badge/%1").arg(id)},
-             {"files", files}}}};
+         QJsonObject{{"url", QStringLiteral("//cdn.7tv.app/badge/%1").arg(id)},
+                     {"files", files}}}};
 }
 
 void registerCatalog(const QJsonObject &catalog)
