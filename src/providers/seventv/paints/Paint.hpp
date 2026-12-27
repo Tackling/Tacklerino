@@ -7,6 +7,8 @@
 
 #include <vector>
 
+class QPainter;
+
 namespace chatterino {
 
 class Paint
@@ -31,6 +33,10 @@ public:
     QString id;
 
 protected:
+    virtual void drawText(QPainter &painter, const QString &text,
+                          const QFont &font, QColor userColor,
+                          const QRectF &drawingRect) const;
+
     static QColor overlayColors(QColor background, QColor foreground);
     static qreal offsetRepeatingStopPosition(qreal position,
                                              const QGradientStops &stops);

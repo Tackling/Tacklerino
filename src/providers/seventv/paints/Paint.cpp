@@ -38,13 +38,8 @@ QPixmap Paint::getPixmap(const QString &text, const QFont &font,
             QTextOption(Qt::AlignLeft | Qt::AlignTop));
     }
 
-    QPen pen;
-    const QBrush brush = this->asBrush(userColor, nametagBoundingRect);
-    pen.setBrush(brush);
-    pixmapPainter.setPen(pen);
-
-    pixmapPainter.drawText(nametagBoundingRect, nametagText,
-                           QTextOption(Qt::AlignLeft | Qt::AlignTop));
+    this->drawText(pixmapPainter, nametagText, font, userColor,
+                   nametagBoundingRect);
     pixmapPainter.end();
 
     if (!this->getDropShadows().empty() &&
@@ -89,6 +84,17 @@ QPixmap Paint::getPixmap(const QString &text, const QFont &font,
     }
 
     return pixmap;
+}
+
+void Paint::drawText(QPainter &painter, const QString &text, const QFont &font,
+                     QColor userColor, const QRectF &drawingRect) const
+{
+    QPen pen;
+    pen.setBrush(this->asBrush(userColor, drawingRect));
+    painter.setPen(pen);
+    painter.setFont(font);
+    painter.drawText(drawingRect, text,
+                     QTextOption(Qt::AlignLeft | Qt::AlignTop));
 }
 
 QColor Paint::overlayColors(QColor background, QColor foreground)

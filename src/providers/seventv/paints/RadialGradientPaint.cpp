@@ -3,6 +3,7 @@
 #include <QTransform>
 
 #include <algorithm>
+#include <cmath>
 
 namespace chatterino {
 
@@ -23,8 +24,16 @@ QBrush RadialGradientPaint::asBrush(QColor userColor, QRectF drawingRect) const
     double x = drawingRect.x() + (drawingRect.width() / 2);
     double y = drawingRect.y() + (drawingRect.height() / 2);
 
-    double radius = std::max(drawingRect.width(), drawingRect.height()) / 2;
-    radius = this->repeat_ ? radius * this->stops_.back().first : radius;
+    const auto maxDimension =
+        std::max(drawingRect.width(), drawingRect.height());
+    double radius = this->ellipse_
+                        ? maxDimension / std::sqrt(2.0)
+                        : std::hypot(drawingRect.width() / 2,
+                                     drawingRect.height() / 2);
+    if (this->repeat_ && this->stops_.size() > 1)
+    {
+        radius *= this->stops_.last().first - this->stops_.first().first;
+    }
 
     QRadialGradient gradient(x, y, radius);
 
@@ -45,8 +54,6 @@ QBrush RadialGradientPaint::asBrush(QColor userColor, QRectF drawingRect) const
     }
 
     QBrush brush(gradient);
-    const auto maxDimension =
-        std::max(drawingRect.width(), drawingRect.height());
     if (this->ellipse_ && maxDimension > 0)
     {
         QTransform transform;
