@@ -75,3 +75,16 @@ TEST(SeventvPaints, ReplacesPaintWhenCatalogRefreshes)
 
     EXPECT_NE(paints.getKnownPaint("test-paint"), previous);
 }
+
+TEST(SeventvPaints, RetainsPaintsWithNoLayers)
+{
+    SeventvPaints paints;
+    paints.addPaint(QJsonObject{
+        {"id", "empty-paint"},
+        {"name", "Empty paint"},
+        {"layers", QJsonArray{}},
+        {"shadows", QJsonArray{}},
+    });
+
+    EXPECT_NE(paints.getKnownPaint("empty-paint"), nullptr);
+}

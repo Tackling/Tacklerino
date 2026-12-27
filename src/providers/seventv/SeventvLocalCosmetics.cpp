@@ -34,7 +34,15 @@ query Cosmetics {
       id
       name
       description
-      images { url frameCount }
+      images {
+        frameCount
+        height
+        mime
+        scale
+        size
+        url
+        width
+      }
     }
   }
   paints {
@@ -44,26 +52,72 @@ query Cosmetics {
       description
       data {
         layers {
+          id
           opacity
           ty {
             __typename
             ... on PaintLayerTypeImage {
-              images { url scale frameCount }
+              images {
+                frameCount
+                height
+                mime
+                scale
+                size
+                url
+                width
+              }
             }
-            ... on PaintLayerTypeSingleColor { color { hex } }
+            ... on PaintLayerTypeSingleColor {
+              color {
+                a
+                b
+                g
+                hex
+                r
+              }
+            }
             ... on PaintLayerTypeLinearGradient {
               angle
               repeating
-              stops { at color { hex } }
+              stops {
+                at
+                color {
+                  a
+                  b
+                  g
+                  hex
+                  r
+                }
+              }
             }
             ... on PaintLayerTypeRadialGradient {
               shape
               repeating
-              stops { at color { hex } }
+              stops {
+                at
+                color {
+                  a
+                  b
+                  g
+                  hex
+                  r
+                }
+              }
             }
           }
         }
-        shadows { color { hex } offsetX offsetY blur }
+        shadows {
+          blur
+          color {
+            a
+            b
+            g
+            hex
+            r
+          }
+          offsetX
+          offsetY
+        }
       }
     }
   }
@@ -151,6 +205,7 @@ QJsonObject normalizePaint(const QJsonObject &input)
                 });
             QString imageUrl;
             int bestScaleDistance = std::numeric_limits<int>::max();
+            int bestFormatRank = std::numeric_limits<int>::max();
             for (const auto &value : images)
             {
                 const auto image = value.toObject();
@@ -162,15 +217,27 @@ QJsonObject normalizePaint(const QJsonObject &input)
                 }
 
                 const auto scale = image["scale"].toInt();
-                if (scale == 1)
+                const auto mime = image["mime"].toString().toLower();
+                const auto path = url.section('?', 0, 0).toLower();
+                const auto formatRank =
+                    animated
+                        ? (mime == "image/gif" || path.endsWith(".gif")     ? 0
+                           : mime == "image/webp" || path.endsWith(".webp") ? 1
+                           : mime == "image/png" || path.endsWith(".png")   ? 2
+                                                                            : 3)
+                        : (mime == "image/webp" || path.endsWith(".webp") ? 0
+                           : mime == "image/png" || path.endsWith(".png") ? 1
+                           : mime == "image/avif" || path.endsWith(".avif")
+                               ? 2
+                               : 3);
+                const auto scaleDistance = std::abs(scale - 1);
+                if (scale > 0 && (scaleDistance < bestScaleDistance ||
+                                  (scaleDistance == bestScaleDistance &&
+                                   formatRank < bestFormatRank)))
                 {
                     imageUrl = url;
-                    break;
-                }
-                if (scale > 0 && std::abs(scale - 1) < bestScaleDistance)
-                {
-                    bestScaleDistance = std::abs(scale - 1);
-                    imageUrl = url;
+                    bestScaleDistance = scaleDistance;
+                    bestFormatRank = formatRank;
                 }
             }
             if (imageUrl.isEmpty())
@@ -324,6 +391,7 @@ void refreshSeventvCosmetics(std::function<void(bool)> onFinished)
             const auto catalog = result.parseJson();
             const auto data = catalog["data"].toObject();
             const bool valid =
+                catalog["errors"].toArray().isEmpty() &&
                 !data["badges"].toObject()["badges"].toArray().isEmpty() &&
                 !data["paints"].toObject()["paints"].toArray().isEmpty();
             if (valid)

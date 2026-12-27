@@ -26,7 +26,7 @@ QBrush RadialGradientPaint::asBrush(QColor userColor, QRectF drawingRect) const
 
     const auto maxDimension =
         std::max(drawingRect.width(), drawingRect.height());
-    double radius = this->ellipse_ ? maxDimension / std::sqrt(2.0)
+    double radius = this->ellipse_ ? maxDimension / 2
                                    : std::hypot(drawingRect.width() / 2,
                                                 drawingRect.height() / 2);
     if (this->repeat_ && this->stops_.size() > 1)
