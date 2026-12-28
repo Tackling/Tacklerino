@@ -177,7 +177,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
-        os: ${{ fromJSON((github.event_name != 'workflow_dispatch' || !inputs.skipMacOS) && '["windows-latest","windows-11-arm","macos-latest"]' || '["windows-latest","windows-11-arm"]') }}
+        os: [windows-latest, windows-11-arm, macos-latest]
+        exclude: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.skipMacOS && '[{"os":"macos-latest"}]' || '[]') }}
         include:
           - os: windows-latest
             qt-version: 6.9.3
