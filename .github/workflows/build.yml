@@ -19,6 +19,11 @@ on:
           - auto
           - nightly
           - stable
+      skipMacOS:
+        description: "Skip the macOS build and release its asset"
+        required: true
+        type: boolean
+        default: false
   merge_group:
 
 concurrency:
@@ -172,20 +177,18 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
+        os: ${{ fromJSON((github.event_name != 'workflow_dispatch' || !inputs.skipMacOS) && '["windows-latest","windows-11-arm","macos-latest"]' || '["windows-latest","windows-11-arm"]') }}
         include:
-          # Windows
           - os: windows-latest
             qt-version: 6.9.3
             force-lto: true
             skip-artifact: false
             skip-crashpad: false
-          # Windows on ARM
           - os: windows-11-arm
             qt-version: 6.9.3
             force-lto: true
             skip-artifact: false
             skip-crashpad: false
-          # macOS (ARM)
           - os: macos-latest
             qt-version: 6.9.3
             force-lto: true
@@ -481,7 +484,9 @@ jobs:
         run: |
           ls -l
           # Rename the macos build to indicate that it's for macOS 13.0 users
-          mv chatterino-macos-Qt-6.9.3-universal.dmg Chatterino-macOS-13.0-universal.dmg
+          if [[ "${{ inputs.skipMacOS }}" != "true" ]]; then
+            mv chatterino-macos-Qt-6.9.3-universal.dmg Chatterino-macOS-13.0-universal.dmg
+          fi
           # Rename Windows ARM64 to indicate that it's not well tested
           mv chatterino-windows-arm-Qt-6.9.3.zip Experimental-ARM64-chatterino-windows-Qt-6.9.3.zip
         working-directory: release-artifacts
