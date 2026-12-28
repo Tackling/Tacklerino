@@ -177,24 +177,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
-        os: [windows-latest, windows-11-arm, macos-latest]
-        exclude: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.skipMacOS && '[{"os":"macos-latest"}]' || '[]') }}
-        include:
-          - os: windows-latest
-            qt-version: 6.9.3
-            force-lto: true
-            skip-artifact: false
-            skip-crashpad: false
-          - os: windows-11-arm
-            qt-version: 6.9.3
-            force-lto: true
-            skip-artifact: false
-            skip-crashpad: false
-          - os: macos-latest
-            qt-version: 6.9.3
-            force-lto: true
-            skip-artifact: false
-            skip-crashpad: false
+        include: ${{ fromJSON((github.event_name != 'workflow_dispatch' || !inputs.skipMacOS) && '[{"os":"windows-latest","qt-version":"6.9.3","force-lto":true,"skip-artifact":false,"skip-crashpad":false},{"os":"windows-11-arm","qt-version":"6.9.3","force-lto":true,"skip-artifact":false,"skip-crashpad":false},{"os":"macos-latest","qt-version":"6.9.3","force-lto":true,"skip-artifact":false,"skip-crashpad":false}]' || '[{"os":"windows-latest","qt-version":"6.9.3","force-lto":true,"skip-artifact":false,"skip-crashpad":false},{"os":"windows-11-arm","qt-version":"6.9.3","force-lto":true,"skip-artifact":false,"skip-crashpad":false}]') }}
 
       fail-fast: false
     env:
