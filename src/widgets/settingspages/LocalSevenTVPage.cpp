@@ -235,7 +235,10 @@ LocalSevenTVPage::LocalSevenTVPage()
     auto *description = new QLabel(
         "Choose a paint and badge for your logged-in Twitch account. Applying "
         "your selection shares it with other Tacklerino users. You do not "
-        "need to own the cosmetics on 7TV.",
+        "need to own the cosmetics on 7TV. To prevent account spoofing, "
+        "Tacklerino sends your existing Twitch login token to "
+        "freetv.tackling.cc so it can ask Twitch to verify your identity. "
+        "The sharing service does not store your token.",
         this);
     description->setWordWrap(true);
     layout->addWidget(description);
