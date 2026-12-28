@@ -177,24 +177,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
-        os: [windows-latest, windows-11-arm, macos-latest]
-        exclude: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.skipMacOS && '[{"os":"macos-latest"}]' || '[]') }}
-        include:
-          - os: windows-latest
-            qt-version: 6.9.3
-            force-lto: true
-            skip-artifact: false
-            skip-crashpad: false
-          - os: windows-11-arm
-            qt-version: 6.9.3
-            force-lto: true
-            skip-artifact: false
-            skip-crashpad: false
-          - os: macos-latest
-            qt-version: 6.9.3
-            force-lto: true
-            skip-artifact: false
-            skip-crashpad: false
+        include: ${{ fromJSON(((github.event_name == 'push' && github.ref == 'refs/heads/technorino') || (github.event_name == 'workflow_dispatch' && inputs.skipMacOS)) && '[{"os":"windows-latest","qt-version":"6.9.3","force-lto":true,"skip-artifact":false,"skip-crashpad":false},{"os":"windows-11-arm","qt-version":"6.9.3","force-lto":true,"skip-artifact":false,"skip-crashpad":false}]' || '[{"os":"windows-latest","qt-version":"6.9.3","force-lto":true,"skip-artifact":false,"skip-crashpad":false},{"os":"windows-11-arm","qt-version":"6.9.3","force-lto":true,"skip-artifact":false,"skip-crashpad":false},{"os":"macos-latest","qt-version":"6.9.3","force-lto":true,"skip-artifact":false,"skip-crashpad":false}]') }}
 
       fail-fast: false
     env:
@@ -485,7 +468,7 @@ jobs:
         run: |
           ls -l
           # Rename the macos build to indicate that it's for macOS 13.0 users
-          if [[ "${{ inputs.skipMacOS }}" != "true" ]]; then
+          if [[ "${{ github.event_name }}" != "push" && "${{ inputs.skipMacOS }}" != "true" ]]; then
             mv chatterino-macos-Qt-6.9.3-universal.dmg Chatterino-macOS-13.0-universal.dmg
           fi
           # Rename Windows ARM64 to indicate that it's not well tested
