@@ -2,12 +2,10 @@ Probably not the best, but it works. I'll add more when I think of it.
 
 What I've added:
 
+- Shared FreeTV paints and badges with other Tacklerino users.
 - Chatters list works for all users, not just mods.
-
 - User info popup also shows following count, global badge count, updatedAt date, and more roles.
-
 - Automatically retries failed channel joins, while skipping suspended channels.
-
 - User info popup displays ban status for banned/deactivated users, including ban reason.
 
 ---
@@ -15,14 +13,6 @@ What I've added:
 Technorino:
 
 just a fork of features i like from other forks + my own features :)
-
-Features added in Technorino:
-
-- Shared FreeTV paints and badges with other Tacklerino users.
-- The chatters list is available to all users, not just moderators.
-- User info shows following count, global badge count, 7TV `updatedAt` date, and additional roles.
-- Failed channel joins are retried automatically; suspended channels are skipped.
-- User info shows ban or deactivation status and the ban reason when available.
 
 Features taken from:
 
