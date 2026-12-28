@@ -202,24 +202,24 @@ protected:
             return;
         }
 
-        QPixmap firstLayer((drawingRect.size() * dpr).toSize());
-        firstLayer.setDevicePixelRatio(dpr);
-        firstLayer.fill(Qt::transparent);
+        QPixmap composite((drawingRect.size() * dpr).toSize());
+        composite.setDevicePixelRatio(dpr);
+        composite.fill(Qt::transparent);
         {
-            QPainter firstPainter(&firstLayer);
-            firstPainter.setOpacity(this->layers_.front().opacity);
-            drawLayer(firstPainter, this->layers_.front());
+            QPainter layerPainter(&composite);
+            // CSS paints the first background layer on top. QPainter draws
+            // later operations on top, so compose the layer list backwards.
+            for (auto layer = this->layers_.rbegin();
+                 layer != this->layers_.rend(); ++layer)
+            {
+                layerPainter.save();
+                layerPainter.setOpacity(layer->opacity);
+                drawLayer(layerPainter, *layer);
+                layerPainter.restore();
+            }
         }
-        Paint::applyDropShadows(firstLayer, this->dropShadows_, scale, dpr);
-        painter.drawPixmap(drawingRect.topLeft(), firstLayer);
-
-        for (size_t i = 1; i < this->layers_.size(); ++i)
-        {
-            painter.save();
-            painter.setOpacity(painter.opacity() * this->layers_[i].opacity);
-            drawLayer(painter, this->layers_[i]);
-            painter.restore();
-        }
+        Paint::applyDropShadows(composite, this->dropShadows_, scale, dpr);
+        painter.drawPixmap(drawingRect.topLeft(), composite);
     }
 
 private:

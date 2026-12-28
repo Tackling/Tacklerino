@@ -3,6 +3,7 @@
 #include "Application.hpp"
 #include "common/network/NetworkRequest.hpp"
 #include "common/network/NetworkResult.hpp"
+#include "common/QLogging.hpp"
 #include "providers/seventv/SeventvBadges.hpp"
 #include "providers/seventv/SeventvPaints.hpp"
 #include "singletons/Settings.hpp"
@@ -13,6 +14,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QTimer>
+#include <QUrl>
 
 #include <algorithm>
 #include <cstdint>
@@ -149,6 +151,19 @@ uint32_t colorValue(const QString &hex)
            (uint32_t(color.blue()) << 8) | uint32_t(color.alpha());
 }
 
+uint32_t colorValue(const QJsonObject &color)
+{
+    if (color.contains("r") && color.contains("g") &&
+        color.contains("b") && color.contains("a"))
+    {
+        return (uint32_t(color["r"].toInt()) << 24) |
+               (uint32_t(color["g"].toInt()) << 16) |
+               (uint32_t(color["b"].toInt()) << 8) |
+               uint32_t(color["a"].toInt());
+    }
+    return colorValue(color["hex"].toString());
+}
+
 QJsonObject normalizePaint(const QJsonObject &input)
 {
     const auto data = input["data"].toObject();
@@ -164,7 +179,7 @@ QJsonObject normalizePaint(const QJsonObject &input)
         {
             normalizedLayer["function"] = "linear-gradient";
             const auto color =
-                int(colorValue(type["color"].toObject()["hex"].toString()));
+                int(colorValue(type["color"].toObject()));
             normalizedLayer["stops"] = QJsonArray{
                 QJsonObject{{"at", 0}, {"color", color}},
                 QJsonObject{{"at", 1}, {"color", color}},
@@ -191,7 +206,7 @@ QJsonObject normalizePaint(const QJsonObject &input)
                 stops.append(QJsonObject{
                     {"at", stop["at"]},
                     {"color", int(colorValue(
-                                  stop["color"].toObject()["hex"].toString()))},
+                                  stop["color"].toObject()))},
                 });
             }
             normalizedLayer["stops"] = stops;
@@ -264,7 +279,7 @@ QJsonObject normalizePaint(const QJsonObject &input)
             {"y_offset", shadow["offsetY"]},
             {"radius", shadow["blur"]},
             {"color",
-             int(colorValue(shadow["color"].toObject()["hex"].toString()))},
+             int(colorValue(shadow["color"].toObject()))},
         });
     }
     return {{"id", input["id"]},
@@ -278,38 +293,57 @@ QJsonObject normalizeBadge(const QJsonObject &input)
     const auto id = input["id"].toString();
     const auto images = input["images"].toArray();
     QJsonArray files;
-    for (int scale = 1; scale <= 4; ++scale)
+    QString hostUrl;
+    for (const auto &value : images)
     {
-        QString url;
-        for (const auto &value : images)
+        const auto image = value.toObject();
+        const auto url = QUrl(image["url"].toString());
+        if (!url.isValid() || url.path().isEmpty())
         {
-            const auto candidate = value.toObject()["url"].toString();
-            if (candidate.endsWith(QStringLiteral("/%1x.webp").arg(scale)))
-            {
-                url = candidate;
-                break;
-            }
+            continue;
         }
-        if (url.isEmpty())
+        const auto path = url.path();
+        const auto fileName = path.section('/', -1);
+        if (fileName.isEmpty())
         {
-            url = QStringLiteral("https://cdn.7tv.app/badge/%1/%2x.png")
-                      .arg(id)
-                      .arg(scale);
+            continue;
+        }
+        if (hostUrl.isEmpty())
+        {
+            auto baseUrl = url;
+            baseUrl.setScheme({});
+            baseUrl.setPath(path.left(path.size() - fileName.size() - 1));
+            baseUrl.setQuery({});
+            baseUrl.setFragment({});
+            hostUrl = baseUrl.toString();
+        }
+        const auto mime = image["mime"].toString().toLower();
+        const auto format = mime == "image/webp" ? "WEBP"
+                            : mime == "image/avif" ? "AVIF"
+                            : mime == "image/gif"  ? "GIF"
+                            : mime == "image/png"  ? "PNG"
+                            : mime == "image/jpeg" ? "JPEG"
+                                                   : "";
+        if (format[0] == '\0')
+        {
+            continue;
         }
         files.append(QJsonObject{
-            {"format", "WEBP"},
-            {"name", url.section('/', -1)},
-            {"width", 28 * scale},
-            {"height", 28 * scale},
+            {"format", format},
+            {"name", fileName},
+            {"width", image["width"]},
+            {"height", image["height"]},
         });
+    }
+    if (files.isEmpty() || hostUrl.isEmpty())
+    {
+        return {};
     }
     return {
         {"id", id},
         {"name", input["name"]},
         {"tooltip", input["description"]},
-        {"host",
-         QJsonObject{{"url", QStringLiteral("//cdn.7tv.app/badge/%1").arg(id)},
-                     {"files", files}}}};
+        {"host", QJsonObject{{"url", hostUrl}, {"files", files}}}};
 }
 
 void registerCatalog(const QJsonObject &catalog)
@@ -329,8 +363,11 @@ void registerCatalog(const QJsonObject &catalog)
     }
     for (const auto &value : badges)
     {
-        getApp()->getSeventvBadges()->registerBadge(
-            normalizeBadge(value.toObject()));
+        const auto badge = normalizeBadge(value.toObject());
+        if (!badge.isEmpty())
+        {
+            getApp()->getSeventvBadges()->registerBadge(badge);
+        }
     }
     for (const auto &value : paints)
     {
@@ -394,6 +431,12 @@ void refreshSeventvCosmetics(std::function<void(bool)> onFinished)
                 catalog["errors"].toArray().isEmpty() &&
                 !data["badges"].toObject()["badges"].toArray().isEmpty() &&
                 !data["paints"].toObject()["paints"].toArray().isEmpty();
+            if (!valid)
+            {
+                qCWarning(chatterinoSeventv)
+                    << "Rejected incomplete 7TV cosmetics response; GraphQL errors:"
+                    << catalog["errors"].toArray();
+            }
             if (valid)
             {
                 registerCatalog(catalog);
@@ -404,7 +447,9 @@ void refreshSeventvCosmetics(std::function<void(bool)> onFinished)
                 onFinished(valid);
             }
         })
-        .onError([onFinished](const auto &) {
+        .onError([onFinished](const auto &result) {
+            qCWarning(chatterinoSeventv)
+                << "Failed to refresh 7TV cosmetics:" << result.formatError();
             if (onFinished)
             {
                 onFinished(false);
