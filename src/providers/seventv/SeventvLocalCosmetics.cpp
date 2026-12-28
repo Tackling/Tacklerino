@@ -153,8 +153,8 @@ uint32_t colorValue(const QString &hex)
 
 uint32_t colorValue(const QJsonObject &color)
 {
-    if (color.contains("r") && color.contains("g") &&
-        color.contains("b") && color.contains("a"))
+    if (color.contains("r") && color.contains("g") && color.contains("b") &&
+        color.contains("a"))
     {
         return (uint32_t(color["r"].toInt()) << 24) |
                (uint32_t(color["g"].toInt()) << 16) |
@@ -178,8 +178,7 @@ QJsonObject normalizePaint(const QJsonObject &input)
         if (typeName == "PaintLayerTypeSingleColor")
         {
             normalizedLayer["function"] = "linear-gradient";
-            const auto color =
-                int(colorValue(type["color"].toObject()));
+            const auto color = int(colorValue(type["color"].toObject()));
             normalizedLayer["stops"] = QJsonArray{
                 QJsonObject{{"at", 0}, {"color", color}},
                 QJsonObject{{"at", 1}, {"color", color}},
@@ -205,8 +204,7 @@ QJsonObject normalizePaint(const QJsonObject &input)
                 const auto stop = value.toObject();
                 stops.append(QJsonObject{
                     {"at", stop["at"]},
-                    {"color", int(colorValue(
-                                  stop["color"].toObject()))},
+                    {"color", int(colorValue(stop["color"].toObject()))},
                 });
             }
             normalizedLayer["stops"] = stops;
@@ -278,8 +276,7 @@ QJsonObject normalizePaint(const QJsonObject &input)
             {"x_offset", shadow["offsetX"]},
             {"y_offset", shadow["offsetY"]},
             {"radius", shadow["blur"]},
-            {"color",
-             int(colorValue(shadow["color"].toObject()))},
+            {"color", int(colorValue(shadow["color"].toObject()))},
         });
     }
     return {{"id", input["id"]},
@@ -313,12 +310,12 @@ QJsonObject normalizeBadge(const QJsonObject &input)
             auto baseUrl = url;
             baseUrl.setScheme({});
             baseUrl.setPath(path.left(path.size() - fileName.size() - 1));
-            baseUrl.setQuery({});
+            baseUrl.setQuery(QString{});
             baseUrl.setFragment({});
             hostUrl = baseUrl.toString();
         }
         const auto mime = image["mime"].toString().toLower();
-        const auto format = mime == "image/webp" ? "WEBP"
+        const auto format = mime == "image/webp"   ? "WEBP"
                             : mime == "image/avif" ? "AVIF"
                             : mime == "image/gif"  ? "GIF"
                             : mime == "image/png"  ? "PNG"
@@ -339,11 +336,10 @@ QJsonObject normalizeBadge(const QJsonObject &input)
     {
         return {};
     }
-    return {
-        {"id", id},
-        {"name", input["name"]},
-        {"tooltip", input["description"]},
-        {"host", QJsonObject{{"url", hostUrl}, {"files", files}}}};
+    return {{"id", id},
+            {"name", input["name"]},
+            {"tooltip", input["description"]},
+            {"host", QJsonObject{{"url", hostUrl}, {"files", files}}}};
 }
 
 void registerCatalog(const QJsonObject &catalog)
@@ -434,7 +430,8 @@ void refreshSeventvCosmetics(std::function<void(bool)> onFinished)
             if (!valid)
             {
                 qCWarning(chatterinoSeventv)
-                    << "Rejected incomplete 7TV cosmetics response; GraphQL errors:"
+                    << "Rejected incomplete 7TV cosmetics response; GraphQL "
+                       "errors:"
                     << catalog["errors"].toArray();
             }
             if (valid)
