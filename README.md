@@ -18,7 +18,7 @@ just a fork of features i like from other forks + my own features :)
 
 Features added in Technorino:
 
-- Shared local 7TV paints and badges with other Tacklerino users through FreeTV.
+- Shared FreeTV paints and badges with other Tacklerino users.
 - The chatters list is available to all users, not just moderators.
 - User info shows following count, global badge count, 7TV `updatedAt` date, and additional roles.
 - Failed channel joins are retried automatically; suspended channels are skipped.

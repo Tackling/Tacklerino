@@ -64,6 +64,10 @@ target_link_libraries(${PROJECT_NAME}
         OpenSSL::Crypto
         )
 
+if(TARGET Boost::charconv)
+    target_link_libraries(${PROJECT_NAME} PUBLIC Boost::charconv)
+endif()
+
 target_compile_definitions(${PROJECT_NAME} PUBLIC
     $<$<AND:$<BOOL:${MSVC}>,$<NOT:$<BOOL:${VCPKG_TARGET_TRIPLET}>>>:BOOST_JSON_NO_LIB>
     $<$<BOOL:${MSVC}>:BOOST_CONTAINER_NO_LIB>
