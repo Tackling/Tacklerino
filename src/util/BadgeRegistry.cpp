@@ -48,12 +48,33 @@ std::optional<EmotePtr> BadgeRegistry::getBadge(const UserId &id,
     {
         return local->second;
     }
+    const auto shared = this->sharedBadgeMap_.find(userName.toLower());
+    if (shared != this->sharedBadgeMap_.end())
+    {
+        return shared->second;
+    }
     const auto assigned = this->badgeMap_.find(id.string);
     if (assigned != this->badgeMap_.end())
     {
         return assigned->second;
     }
     return std::nullopt;
+}
+
+void BadgeRegistry::assignSharedBadgeToUsername(const QString &userName,
+                                                const QString &badgeID)
+{
+    std::unique_lock lock(this->mutex_);
+    const auto key = userName.toLower();
+    if (badgeID.isEmpty())
+    {
+        this->sharedBadgeMap_.erase(key);
+    }
+    else if (const auto it = this->knownBadges_.find(badgeID);
+             it != this->knownBadges_.end())
+    {
+        this->sharedBadgeMap_[key] = it->second;
+    }
 }
 
 std::optional<EmotePtr> BadgeRegistry::getKnownBadge(

@@ -32,6 +32,7 @@
 #include "providers/links/LinkResolver.hpp"
 #include "providers/seventv/SeventvBadges.hpp"
 #include "providers/seventv/SeventvEmotes.hpp"
+#include "providers/seventv/SeventvLocalCosmetics.hpp"
 #include "providers/seventv/SeventvPersonalEmotes.hpp"
 #include "providers/twitch/api/Helix.hpp"
 #include "providers/twitch/ChannelPointReward.hpp"
@@ -2384,6 +2385,8 @@ void MessageBuilder::appendUsername(const QVariantMap &tags,
     auto *app = getApp();
 
     QString username = this->message_->loginName;
+    requestSeventvSharedCosmetics(tags.value("user-id").toString(),
+                                  username);
     QString localizedName;
 
     auto iterator = tags.find("display-name");

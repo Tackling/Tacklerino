@@ -272,6 +272,11 @@ std::shared_ptr<Paint> SeventvPaints::getPaint(const QString &userName,
         {
             return localIt->second;
         }
+        const auto sharedIt = this->sharedTwitchPaintMap_.find(userName);
+        if (sharedIt != this->sharedTwitchPaintMap_.end())
+        {
+            return sharedIt->second;
+        }
     }
 
     if (kick)
@@ -291,6 +296,25 @@ std::shared_ptr<Paint> SeventvPaints::getPaint(const QString &userName,
         }
     }
     return nullptr;
+}
+
+void SeventvPaints::assignSharedPaint(const QString &userName,
+                                      const QString &paintID)
+{
+    std::unique_lock lock(this->mutex_);
+    const auto key = userName.toLower();
+    if (paintID.isEmpty())
+    {
+        this->sharedTwitchPaintMap_.erase(key);
+    }
+    else if (const auto it = this->knownPaints_.find(paintID);
+             it != this->knownPaints_.end())
+    {
+        this->sharedTwitchPaintMap_[key] = it->second;
+    }
+    postToThread([] {
+        getApp()->getWindows()->invalidateChannelViewBuffers();
+    });
 }
 
 void SeventvPaints::assignLocalPaint(const QString &userName,
@@ -355,6 +379,7 @@ void SeventvPaints::addPaint(const QJsonObject &paintJson)
             }
         };
         updateAssignments(this->localTwitchPaintMap_);
+        updateAssignments(this->sharedTwitchPaintMap_);
         updateAssignments(this->twitchPaintMap_);
         updateAssignments(this->kickPaintMap_);
     }
