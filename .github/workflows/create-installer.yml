@@ -155,7 +155,6 @@ jobs:
 
           mv Chatterino-x86_64-Qt-6.7.2.AppImage Chatterino-x86_64-Qt6.AppImage
 
-
       - name: Hash files
         working-directory: build
         run: |

@@ -634,8 +634,7 @@ void requestSeventvSharedCosmetics(const QString &twitchUserID,
             sharedCosmeticsCache.insert(
                 twitchUserID,
                 SharedCosmeticsEntry{
-                    .expiresAt =
-                        QDateTime::currentMSecsSinceEpoch() + 5 * 1000,
+                    .expiresAt = QDateTime::currentMSecsSinceEpoch() + 5 * 1000,
                     .loaded = false,
                 });
         })
