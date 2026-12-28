@@ -225,7 +225,7 @@ LocalSevenTVPage::LocalSevenTVPage()
     auto *layout = new QVBoxLayout(this);
     layout->setContentsMargins(16, 16, 16, 16);
 
-    auto *title = new QLabel("Local 7TV paints and badges", this);
+    auto *title = new QLabel("FreeTV paints and badges", this);
     QFont titleFont = title->font();
     titleFont.setBold(true);
     titleFont.setPointSize(titleFont.pointSize() + 2);
@@ -291,7 +291,7 @@ LocalSevenTVPage::LocalSevenTVPage()
     auto *actions = new QHBoxLayout;
     this->applyButton_ = new QPushButton("Apply and share cosmetics", this);
     this->removeButton_ = new QPushButton("Remove shared cosmetics", this);
-    this->refreshButton_ = new QPushButton("Refresh 7TV catalog", this);
+    this->refreshButton_ = new QPushButton("Refresh cosmetics catalog", this);
     actions->addWidget(this->applyButton_);
     actions->addWidget(this->removeButton_);
     actions->addStretch();
@@ -614,7 +614,7 @@ void LocalSevenTVPage::hideEvent(QHideEvent *event)
 bool LocalSevenTVPage::filterElements(const QString &query)
 {
     if (query.isEmpty() ||
-        QStringLiteral("local 7tv paints and badges")
+        QStringLiteral("freetv paints and badges")
             .contains(query, Qt::CaseInsensitive) ||
         query.contains("paint", Qt::CaseInsensitive) ||
         query.contains("badge", Qt::CaseInsensitive))
