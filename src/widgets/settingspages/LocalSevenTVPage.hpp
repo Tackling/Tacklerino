@@ -36,12 +36,13 @@ protected:
 private:
     void refreshCatalog();
     void loadUserSelection(const QString &userName);
+    void refreshCurrentAccount();
     void selectPaint(const QString &id);
     void selectBadge(const QString &id);
     void updateListSelection(QListView *view, QSortFilterProxyModel *proxy,
                              const QString &id);
 
-    QLineEdit *targetUser_{};
+    QLabel *accountLabel_{};
     QLineEdit *search_{};
     QTabWidget *cosmeticTabs_{};
     QListView *paintList_{};
@@ -51,11 +52,15 @@ private:
     QSortFilterProxyModel *paintFilter_{};
     QSortFilterProxyModel *badgeFilter_{};
     QLabel *status_{};
+    QPushButton *applyButton_{};
+    QPushButton *removeButton_{};
     QPushButton *refreshButton_{};
     QTimer *catalogWatcher_{};
     QTimer *previewTimer_{};
     QString selectedPaintID_;
     QString selectedBadgeID_;
+    QString currentAccountUserID_;
+    bool sharedSelectionLoaded_{};
     quint64 catalogRevision_{};
     bool catalogInitialized_{};
 };

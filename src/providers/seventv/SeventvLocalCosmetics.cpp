@@ -9,18 +9,26 @@
 #include "singletons/Settings.hpp"
 
 #include <QColor>
+#include <QDateTime>
 #include <QFile>
+#include <QHash>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QMutex>
+#include <QMutexLocker>
+#include <QSet>
 #include <QTimer>
 #include <QUrl>
+#include <QUrlQuery>
 
 #include <algorithm>
 #include <cstdint>
 #include <cstdlib>
 #include <limits>
+#include <memory>
 #include <mutex>
+#include <optional>
 
 namespace chatterino {
 namespace {
@@ -28,6 +36,37 @@ namespace {
 std::mutex catalogMutex;
 QJsonObject currentCatalog;
 quint64 catalogRevision = 0;
+QMutex sharedCosmeticsMutex;
+
+struct SharedCosmeticsEntry {
+    QString paintID;
+    QString badgeID;
+    QString appliedUserName;
+    qint64 expiresAt = 0;
+    bool found = false;
+    bool loaded = true;
+};
+
+QHash<QString, SharedCosmeticsEntry> sharedCosmeticsCache;
+QSet<QString> sharedCosmeticsPending;
+
+const QString SHARED_COSMETICS_API =
+    QStringLiteral("https://freetv.tackling.cc");
+
+void applySharedSelection(const QString &userName,
+                          const SharedCosmeticsEntry &selection)
+{
+    auto *app = tryGetApp();
+    if (app == nullptr)
+    {
+        return;
+    }
+
+    app->getSeventvPaints()->assignSharedPaint(
+        userName, selection.found ? selection.paintID : QString{});
+    app->getSeventvBadges()->assignSharedBadgeToUsername(
+        userName, selection.found ? selection.badgeID : QString{});
+}
 
 const QString COSMETICS_QUERY = QStringLiteral(R"graphql(
 query Cosmetics {
@@ -483,6 +522,194 @@ void startSeventvCosmeticRefresh()
 {
     refreshSeventvCosmetics();
     scheduleNextCosmeticRefresh();
+}
+
+void requestSeventvSharedCosmetics(const QString &twitchUserID,
+                                   const QString &userName)
+{
+    if (twitchUserID.isEmpty() || userName.isEmpty())
+    {
+        return;
+    }
+
+    const auto now = QDateTime::currentMSecsSinceEpoch();
+    std::optional<SharedCosmeticsEntry> cachedToApply;
+    {
+        QMutexLocker lock(&sharedCosmeticsMutex);
+        auto cached = sharedCosmeticsCache.find(twitchUserID);
+        if (cached != sharedCosmeticsCache.cend() && cached->expiresAt > now)
+        {
+            if (!cached->loaded)
+            {
+                return;
+            }
+            if (cached->appliedUserName.compare(userName,
+                                                Qt::CaseInsensitive) != 0)
+            {
+                cached->appliedUserName = userName;
+                cachedToApply = *cached;
+            }
+            else
+            {
+                return;
+            }
+        }
+        else if (sharedCosmeticsPending.contains(twitchUserID))
+        {
+            return;
+        }
+        else
+        {
+            sharedCosmeticsPending.insert(twitchUserID);
+        }
+    }
+    if (cachedToApply)
+    {
+        applySharedSelection(userName, *cachedToApply);
+        return;
+    }
+
+    QUrl url(SHARED_COSMETICS_API + QStringLiteral("/v1/cosmetics"));
+    QUrlQuery query;
+    query.addQueryItem(QStringLiteral("user_id"), twitchUserID);
+    url.setQuery(query);
+    NetworkRequest(url)
+        .timeout(10000)
+        .onSuccess([twitchUserID, userName](const auto &result) {
+            SharedCosmeticsEntry entry;
+            const auto rows = result.parseJson()["cosmetics"].toArray();
+            for (const auto &value : rows)
+            {
+                const auto row = value.toObject();
+                if (row["twitch_user_id"].toString() == twitchUserID)
+                {
+                    entry.found = true;
+                    entry.paintID = row["paint_id"].toString();
+                    entry.badgeID = row["badge_id"].toString();
+                    break;
+                }
+            }
+            entry.expiresAt = QDateTime::currentMSecsSinceEpoch() +
+                              (entry.found ? 5 : 1) * 60 * 1000;
+            entry.appliedUserName = userName;
+            {
+                QMutexLocker lock(&sharedCosmeticsMutex);
+                sharedCosmeticsPending.remove(twitchUserID);
+                sharedCosmeticsCache.insert(twitchUserID, entry);
+            }
+            applySharedSelection(userName, entry);
+        })
+        .onError([twitchUserID](const auto &result) {
+            qCDebug(chatterinoSeventv)
+                << "Failed to load shared cosmetics:" << result.formatError();
+            QMutexLocker lock(&sharedCosmeticsMutex);
+            sharedCosmeticsPending.remove(twitchUserID);
+            sharedCosmeticsCache.insert(
+                twitchUserID,
+                SharedCosmeticsEntry{
+                    .expiresAt =
+                        QDateTime::currentMSecsSinceEpoch() + 30 * 1000,
+                    .loaded = false,
+                });
+        })
+        .execute();
+}
+
+void loadSeventvSharedCosmetics(
+    const QString &twitchUserID,
+    std::function<void(bool, bool, QString, QString)> onFinished)
+{
+    auto finished =
+        std::make_shared<std::function<void(bool, bool, QString, QString)>>(
+            std::move(onFinished));
+    if (twitchUserID.isEmpty())
+    {
+        if (*finished)
+        {
+            (*finished)(false, false, {}, {});
+        }
+        return;
+    }
+
+    QUrl url(SHARED_COSMETICS_API + QStringLiteral("/v1/cosmetics"));
+    QUrlQuery query;
+    query.addQueryItem(QStringLiteral("user_id"), twitchUserID);
+    url.setQuery(query);
+    NetworkRequest(url)
+        .timeout(10000)
+        .onSuccess([twitchUserID, finished](const auto &result) {
+            for (const auto &value : result.parseJson()["cosmetics"].toArray())
+            {
+                const auto row = value.toObject();
+                if (row["twitch_user_id"].toString() == twitchUserID)
+                {
+                    if (*finished)
+                    {
+                        (*finished)(true, true, row["paint_id"].toString(),
+                                    row["badge_id"].toString());
+                    }
+                    return;
+                }
+            }
+            if (*finished)
+            {
+                (*finished)(true, false, {}, {});
+            }
+        })
+        .onError([finished](const auto &) {
+            if (*finished)
+            {
+                (*finished)(false, false, {}, {});
+            }
+        })
+        .execute();
+}
+
+void publishSeventvSharedCosmetics(
+    const QString &twitchUserID, const QString &userName,
+    const QString &oauthToken, const QString &paintID, const QString &badgeID,
+    std::function<void(bool, QString)> onFinished)
+{
+    auto finished = std::make_shared<std::function<void(bool, QString)>>(
+        std::move(onFinished));
+    const QJsonObject body{
+        {"paintId", paintID.isEmpty() ? QJsonValue(QJsonValue::Null)
+                                      : QJsonValue(paintID)},
+        {"badgeId", badgeID.isEmpty() ? QJsonValue(QJsonValue::Null)
+                                      : QJsonValue(badgeID)}};
+    NetworkRequest(SHARED_COSMETICS_API + QStringLiteral("/v1/me/cosmetics"),
+                   NetworkRequestType::Put)
+        .header("Authorization", QStringLiteral("Bearer ") + oauthToken)
+        .json(body)
+        .timeout(15000)
+        .onSuccess(
+            [twitchUserID, userName, paintID, badgeID, finished](const auto &) {
+                SharedCosmeticsEntry entry{
+                    .paintID = paintID,
+                    .badgeID = badgeID,
+                    .appliedUserName = userName,
+                    .expiresAt =
+                        QDateTime::currentMSecsSinceEpoch() + 5 * 60 * 1000,
+                    .found = !paintID.isEmpty() || !badgeID.isEmpty(),
+                };
+                {
+                    QMutexLocker lock(&sharedCosmeticsMutex);
+                    sharedCosmeticsPending.remove(twitchUserID);
+                    sharedCosmeticsCache.insert(twitchUserID, entry);
+                }
+                applySharedSelection(userName, entry);
+                if (*finished)
+                {
+                    (*finished)(true, {});
+                }
+            })
+        .onError([finished](const auto &result) {
+            if (*finished)
+            {
+                (*finished)(false, result.formatError());
+            }
+        })
+        .execute();
 }
 
 }  // namespace chatterino
