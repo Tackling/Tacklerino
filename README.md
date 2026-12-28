@@ -20,7 +20,7 @@ Features added in Technorino:
 
 - Shared local 7TV paints and badges with other Tacklerino users through FreeTV.
 - The chatters list is available to all users, not just moderators.
-- User info shows following count, global badge count, account update date, and additional roles.
+- User info shows following count, global badge count, 7TV `updatedAt` date, and additional roles.
 - Failed channel joins are retried automatically; suspended channels are skipped.
 - User info shows ban or deactivation status and the ban reason when available.
 
