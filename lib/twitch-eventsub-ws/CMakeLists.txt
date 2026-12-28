@@ -9,6 +9,7 @@ list(APPEND CMAKE_MODULE_PATH
 project(twitch-eventsub-ws VERSION 0.1.0)
 
 # Find boost on the system
+set(Boost_USE_STATIC_LIBS ON)
 find_package(Boost REQUIRED CONFIG OPTIONAL_COMPONENTS json charconv)
 
 # Find OpenSSL on the system
