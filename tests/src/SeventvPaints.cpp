@@ -65,6 +65,35 @@ TEST(SeventvPaints, RendersEveryLayer)
     EXPECT_TRUE(foundPaintedPixel);
 }
 
+TEST(SeventvPaints, FirstLayerIsOnTop)
+{
+    SeventvPaints paints;
+    // The first CSS background layer is on top of later layers.
+    paints.addPaint(layeredPaint(-16776961, 1, 65535, 1));
+    const auto paint = paints.getKnownPaint("test-paint");
+    ASSERT_NE(paint, nullptr);
+
+    const auto image = paint
+                           ->getPixmap("Layer", QFont("Sans Serif", 14),
+                                       Qt::white, QSizeF(60, 24), 1, 1)
+                           .toImage();
+    bool foundRedPixel = false;
+    for (int y = 0; y < image.height() && !foundRedPixel; ++y)
+    {
+        for (int x = 0; x < image.width(); ++x)
+        {
+            const auto pixel = image.pixelColor(x, y);
+            if (pixel.alpha() > 0)
+            {
+                EXPECT_GT(pixel.red(), pixel.blue());
+                foundRedPixel = true;
+                break;
+            }
+        }
+    }
+    EXPECT_TRUE(foundRedPixel);
+}
+
 TEST(SeventvPaints, ReplacesPaintWhenCatalogRefreshes)
 {
     SeventvPaints paints;
