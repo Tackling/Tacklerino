@@ -286,11 +286,11 @@ LocalSevenTVPage::LocalSevenTVPage()
     layout->addWidget(this->cosmeticTabs_, 1);
 
     auto *actions = new QHBoxLayout;
-    auto *apply = new QPushButton("Apply and share cosmetics", this);
-    auto *remove = new QPushButton("Remove shared cosmetics", this);
+    this->applyButton_ = new QPushButton("Apply and share cosmetics", this);
+    this->removeButton_ = new QPushButton("Remove shared cosmetics", this);
     this->refreshButton_ = new QPushButton("Refresh 7TV catalog", this);
-    actions->addWidget(apply);
-    actions->addWidget(remove);
+    actions->addWidget(this->applyButton_);
+    actions->addWidget(this->removeButton_);
     actions->addStretch();
     actions->addWidget(this->refreshButton_);
     layout->addLayout(actions);
@@ -332,7 +332,13 @@ LocalSevenTVPage::LocalSevenTVPage()
                                  current.data(CosmeticIdRole).toString();
                          }
                      });
-    QObject::connect(apply, &QPushButton::clicked, this, [this] {
+    QObject::connect(this->applyButton_, &QPushButton::clicked, this, [this] {
+        if (!this->sharedSelectionLoaded_)
+        {
+            this->status_->setText(
+                "Wait for your shared selection to load before applying.");
+            return;
+        }
         const auto account = getApp()->getAccounts()->twitch.getCurrent();
         if (account->isAnon() || account->getUserId().isEmpty())
         {
@@ -399,7 +405,8 @@ LocalSevenTVPage::LocalSevenTVPage()
                     Qt::QueuedConnection);
             });
     });
-    QObject::connect(remove, &QPushButton::clicked, this, [this] {
+    QObject::connect(this->removeButton_, &QPushButton::clicked, this,
+                     [this] {
         const auto account = getApp()->getAccounts()->twitch.getCurrent();
         if (account->isAnon() || account->getUserId().isEmpty())
         {
@@ -523,6 +530,11 @@ void LocalSevenTVPage::refreshCurrentAccount()
     if (account->isAnon() || account->getUserId().isEmpty())
     {
         this->currentAccountUserID_.clear();
+        this->sharedSelectionLoaded_ = false;
+        this->applyButton_->setEnabled(false);
+        this->removeButton_->setEnabled(false);
+        this->paintList_->setEnabled(false);
+        this->badgeList_->setEnabled(false);
         this->accountLabel_->setText("Not logged in to Twitch");
         this->selectedPaintID_.clear();
         this->selectedBadgeID_.clear();
@@ -531,8 +543,65 @@ void LocalSevenTVPage::refreshCurrentAccount()
         return;
     }
     this->currentAccountUserID_ = account->getUserId();
+    this->sharedSelectionLoaded_ = false;
+    this->applyButton_->setEnabled(false);
+    this->removeButton_->setEnabled(false);
+    this->paintList_->setEnabled(false);
+    this->badgeList_->setEnabled(false);
     this->accountLabel_->setText("Logged in as " + account->getUserName());
     this->loadUserSelection(account->getUserName());
+    this->status_->setText("Loading your shared cosmetics…");
+
+    const auto userID = account->getUserId();
+    QPointer<LocalSevenTVPage> page(this);
+    loadSeventvSharedCosmetics(
+        userID,
+        [page, userID](bool success, bool found, QString paintID,
+                       QString badgeID) {
+            if (!page)
+            {
+                return;
+            }
+            QMetaObject::invokeMethod(
+                page.data(),
+                [page, userID, success, found, paintID = std::move(paintID),
+                 badgeID = std::move(badgeID)] {
+                    if (!page || page->currentAccountUserID_ != userID)
+                    {
+                        return;
+                    }
+                    if (!success)
+                    {
+                        page->status_->setText(
+                            "Could not load your shared cosmetics. Reopen "
+                            "this page to retry; applying is disabled.");
+                        return;
+                    }
+                    if (found)
+                    {
+                        page->selectedPaintID_ = paintID;
+                        page->selectedBadgeID_ = badgeID;
+                        page->updateListSelection(
+                            page->paintList_, page->paintFilter_, paintID);
+                        page->updateListSelection(
+                            page->badgeList_, page->badgeFilter_, badgeID);
+                        page->status_->setText(
+                            "Loaded your shared cosmetics.");
+                    }
+                    else
+                    {
+                        page->status_->setText(
+                            "No shared selection found; showing this "
+                            "device's local selection.");
+                    }
+                    page->sharedSelectionLoaded_ = true;
+                    page->applyButton_->setEnabled(true);
+                    page->removeButton_->setEnabled(true);
+                    page->paintList_->setEnabled(true);
+                    page->badgeList_->setEnabled(true);
+                },
+                Qt::QueuedConnection);
+        });
 }
 
 void LocalSevenTVPage::hideEvent(QHideEvent *event)

@@ -616,6 +616,58 @@ void requestSeventvSharedCosmetics(const QString &twitchUserID,
         .execute();
 }
 
+void loadSeventvSharedCosmetics(
+    const QString &twitchUserID,
+    std::function<void(bool, bool, QString, QString)> onFinished)
+{
+    auto finished =
+        std::make_shared<std::function<void(bool, bool, QString, QString)>>(
+            std::move(onFinished));
+    if (twitchUserID.isEmpty())
+    {
+        if (*finished)
+        {
+            (*finished)(false, false, {}, {});
+        }
+        return;
+    }
+
+    QUrl url(SHARED_COSMETICS_API + QStringLiteral("/v1/cosmetics"));
+    QUrlQuery query;
+    query.addQueryItem(QStringLiteral("user_id"), twitchUserID);
+    url.setQuery(query);
+    NetworkRequest(url)
+        .timeout(10000)
+        .onSuccess([twitchUserID, finished](const auto &result) {
+            for (const auto &value :
+                 result.parseJson()["cosmetics"].toArray())
+            {
+                const auto row = value.toObject();
+                if (row["twitch_user_id"].toString() == twitchUserID)
+                {
+                    if (*finished)
+                    {
+                        (*finished)(true, true,
+                                    row["paint_id"].toString(),
+                                    row["badge_id"].toString());
+                    }
+                    return;
+                }
+            }
+            if (*finished)
+            {
+                (*finished)(true, false, {}, {});
+            }
+        })
+        .onError([finished](const auto &) {
+            if (*finished)
+            {
+                (*finished)(false, false, {}, {});
+            }
+        })
+        .execute();
+}
+
 void publishSeventvSharedCosmetics(
     const QString &twitchUserID, const QString &userName,
     const QString &oauthToken, const QString &paintID, const QString &badgeID,

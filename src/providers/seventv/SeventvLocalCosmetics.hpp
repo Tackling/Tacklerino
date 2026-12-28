@@ -13,6 +13,9 @@ void startSeventvCosmeticRefresh();
 void refreshSeventvCosmetics(std::function<void(bool)> onFinished = {});
 void requestSeventvSharedCosmetics(const QString &twitchUserID,
                                    const QString &userName);
+void loadSeventvSharedCosmetics(
+    const QString &twitchUserID,
+    std::function<void(bool, bool, QString, QString)> onFinished);
 void publishSeventvSharedCosmetics(
     const QString &twitchUserID, const QString &userName,
     const QString &oauthToken, const QString &paintID, const QString &badgeID,

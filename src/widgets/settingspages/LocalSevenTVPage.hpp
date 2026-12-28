@@ -52,12 +52,15 @@ private:
     QSortFilterProxyModel *paintFilter_{};
     QSortFilterProxyModel *badgeFilter_{};
     QLabel *status_{};
+    QPushButton *applyButton_{};
+    QPushButton *removeButton_{};
     QPushButton *refreshButton_{};
     QTimer *catalogWatcher_{};
     QTimer *previewTimer_{};
     QString selectedPaintID_;
     QString selectedBadgeID_;
     QString currentAccountUserID_;
+    bool sharedSelectionLoaded_{};
     quint64 catalogRevision_{};
     bool catalogInitialized_{};
 };
