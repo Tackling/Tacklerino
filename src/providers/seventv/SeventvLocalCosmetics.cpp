@@ -15,8 +15,10 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QList>
 #include <QMutex>
 #include <QMutexLocker>
+#include <QPair>
 #include <QSet>
 #include <QTimer>
 #include <QUrl>
@@ -66,6 +68,28 @@ void applySharedSelection(const QString &userName,
         userName, selection.found ? selection.paintID : QString{});
     app->getSeventvBadges()->assignSharedBadgeToUsername(
         userName, selection.found ? selection.badgeID : QString{});
+}
+
+void reapplyCachedSharedSelections()
+{
+    const auto now = QDateTime::currentMSecsSinceEpoch();
+    QList<QPair<QString, SharedCosmeticsEntry>> selections;
+    {
+        QMutexLocker lock(&sharedCosmeticsMutex);
+        for (auto it = sharedCosmeticsCache.cbegin();
+             it != sharedCosmeticsCache.cend(); ++it)
+        {
+            if (it->loaded && it->found && it->expiresAt > now &&
+                !it->appliedUserName.isEmpty())
+            {
+                selections.append(qMakePair(it->appliedUserName, *it));
+            }
+        }
+    }
+    for (const auto &selection : selections)
+    {
+        applySharedSelection(selection.first, selection.second);
+    }
 }
 
 const QString COSMETICS_QUERY = QStringLiteral(R"graphql(
@@ -477,6 +501,7 @@ void refreshSeventvCosmetics(std::function<void(bool)> onFinished)
             {
                 registerCatalog(catalog);
                 applySavedSelections();
+                reapplyCachedSharedSelections();
             }
             if (onFinished)
             {
@@ -589,8 +614,10 @@ void requestSeventvSharedCosmetics(const QString &twitchUserID,
                     break;
                 }
             }
+            // Keep remote selections fresh so a user's newly applied choice
+            // reaches other clients shortly after their next chat message.
             entry.expiresAt = QDateTime::currentMSecsSinceEpoch() +
-                              (entry.found ? 5 : 1) * 60 * 1000;
+                              (entry.found ? 15 : 5) * 1000;
             entry.appliedUserName = userName;
             {
                 QMutexLocker lock(&sharedCosmeticsMutex);
@@ -608,7 +635,7 @@ void requestSeventvSharedCosmetics(const QString &twitchUserID,
                 twitchUserID,
                 SharedCosmeticsEntry{
                     .expiresAt =
-                        QDateTime::currentMSecsSinceEpoch() + 30 * 1000,
+                        QDateTime::currentMSecsSinceEpoch() + 5 * 1000,
                     .loaded = false,
                 });
         })
