@@ -382,7 +382,8 @@ LocalSevenTVPage::LocalSevenTVPage()
                                                        this->selectedPaintID_);
         getApp()->getSeventvBadges()->assignLocalBadgeToUsername(
             user, this->selectedBadgeID_);
-        this->status_->setText("Applied locally; sharing with Tacklerino users…");
+        this->status_->setText(
+            "Applied locally; sharing with Tacklerino users…");
         QPointer<LocalSevenTVPage> page(this);
         publishSeventvSharedCosmetics(
             account->getUserId(), user, account->getOAuthToken(),
@@ -400,16 +401,14 @@ LocalSevenTVPage::LocalSevenTVPage()
                             return;
                         }
                         page->status_->setText(
-                            success
-                                ? "Cosmetics shared for " + user + "."
-                                : "Applied locally, but sharing failed: " +
-                                      error);
+                            success ? "Cosmetics shared for " + user + "."
+                                    : "Applied locally, but sharing failed: " +
+                                          error);
                     },
                     Qt::QueuedConnection);
             });
     });
-    QObject::connect(this->removeButton_, &QPushButton::clicked, this,
-                     [this] {
+    QObject::connect(this->removeButton_, &QPushButton::clicked, this, [this] {
         const auto account = getApp()->getAccounts()->twitch.getCurrent();
         if (account->isAnon() || account->getUserId().isEmpty())
         {
@@ -558,9 +557,8 @@ void LocalSevenTVPage::refreshCurrentAccount()
     const auto userID = account->getUserId();
     QPointer<LocalSevenTVPage> page(this);
     loadSeventvSharedCosmetics(
-        userID,
-        [page, userID](bool success, bool found, QString paintID,
-                       QString badgeID) {
+        userID, [page, userID](bool success, bool found, QString paintID,
+                               QString badgeID) {
             if (!page)
             {
                 return;
@@ -584,12 +582,11 @@ void LocalSevenTVPage::refreshCurrentAccount()
                     {
                         page->selectedPaintID_ = paintID;
                         page->selectedBadgeID_ = badgeID;
-                        page->updateListSelection(
-                            page->paintList_, page->paintFilter_, paintID);
-                        page->updateListSelection(
-                            page->badgeList_, page->badgeFilter_, badgeID);
-                        page->status_->setText(
-                            "Loaded your shared cosmetics.");
+                        page->updateListSelection(page->paintList_,
+                                                  page->paintFilter_, paintID);
+                        page->updateListSelection(page->badgeList_,
+                                                  page->badgeFilter_, badgeID);
+                        page->status_->setText("Loaded your shared cosmetics.");
                     }
                     else
                     {

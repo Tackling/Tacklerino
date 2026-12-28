@@ -9,21 +9,21 @@
     "logs": {
       "enabled": true,
       "invocation_logs": true,
-      "persist": true
-    }
+      "persist": true,
+    },
   },
   "routes": [
     {
       "pattern": "freetv.tackling.cc",
-      "custom_domain": true
-    }
+      "custom_domain": true,
+    },
   ],
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "freetv-cosmetics",
       "database_id": "1ade0baa-8511-4f2a-a211-fa01fa49a320",
-      "migrations_dir": "migrations"
-    }
-  ]
+      "migrations_dir": "migrations",
+    },
+  ],
 }

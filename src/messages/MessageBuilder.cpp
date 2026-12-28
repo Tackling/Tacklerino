@@ -2385,8 +2385,7 @@ void MessageBuilder::appendUsername(const QVariantMap &tags,
     auto *app = getApp();
 
     QString username = this->message_->loginName;
-    requestSeventvSharedCosmetics(tags.value("user-id").toString(),
-                                  username);
+    requestSeventvSharedCosmetics(tags.value("user-id").toString(), username);
     QString localizedName;
 
     auto iterator = tags.find("display-name");

@@ -537,8 +537,7 @@ void requestSeventvSharedCosmetics(const QString &twitchUserID,
     {
         QMutexLocker lock(&sharedCosmeticsMutex);
         auto cached = sharedCosmeticsCache.find(twitchUserID);
-        if (cached != sharedCosmeticsCache.cend() &&
-            cached->expiresAt > now)
+        if (cached != sharedCosmeticsCache.cend() && cached->expiresAt > now)
         {
             if (!cached->loaded)
             {
@@ -608,8 +607,8 @@ void requestSeventvSharedCosmetics(const QString &twitchUserID,
             sharedCosmeticsCache.insert(
                 twitchUserID,
                 SharedCosmeticsEntry{
-                    .expiresAt = QDateTime::currentMSecsSinceEpoch() +
-                                 30 * 1000,
+                    .expiresAt =
+                        QDateTime::currentMSecsSinceEpoch() + 30 * 1000,
                     .loaded = false,
                 });
         })
@@ -639,16 +638,14 @@ void loadSeventvSharedCosmetics(
     NetworkRequest(url)
         .timeout(10000)
         .onSuccess([twitchUserID, finished](const auto &result) {
-            for (const auto &value :
-                 result.parseJson()["cosmetics"].toArray())
+            for (const auto &value : result.parseJson()["cosmetics"].toArray())
             {
                 const auto row = value.toObject();
                 if (row["twitch_user_id"].toString() == twitchUserID)
                 {
                     if (*finished)
                     {
-                        (*finished)(true, true,
-                                    row["paint_id"].toString(),
+                        (*finished)(true, true, row["paint_id"].toString(),
                                     row["badge_id"].toString());
                     }
                     return;
@@ -673,41 +670,39 @@ void publishSeventvSharedCosmetics(
     const QString &oauthToken, const QString &paintID, const QString &badgeID,
     std::function<void(bool, QString)> onFinished)
 {
-    auto finished =
-        std::make_shared<std::function<void(bool, QString)>>(
-            std::move(onFinished));
-    const QJsonObject body{{"paintId", paintID.isEmpty()
-                                            ? QJsonValue(QJsonValue::Null)
-                                            : QJsonValue(paintID)},
-                           {"badgeId", badgeID.isEmpty()
-                                            ? QJsonValue(QJsonValue::Null)
-                                            : QJsonValue(badgeID)}};
+    auto finished = std::make_shared<std::function<void(bool, QString)>>(
+        std::move(onFinished));
+    const QJsonObject body{
+        {"paintId", paintID.isEmpty() ? QJsonValue(QJsonValue::Null)
+                                      : QJsonValue(paintID)},
+        {"badgeId", badgeID.isEmpty() ? QJsonValue(QJsonValue::Null)
+                                      : QJsonValue(badgeID)}};
     NetworkRequest(SHARED_COSMETICS_API + QStringLiteral("/v1/me/cosmetics"),
                    NetworkRequestType::Put)
         .header("Authorization", QStringLiteral("Bearer ") + oauthToken)
         .json(body)
         .timeout(15000)
-        .onSuccess([twitchUserID, userName, paintID, badgeID, finished](
-                       const auto &) {
-            SharedCosmeticsEntry entry{
-                .paintID = paintID,
-                .badgeID = badgeID,
-                .appliedUserName = userName,
-                .expiresAt = QDateTime::currentMSecsSinceEpoch() +
-                             5 * 60 * 1000,
-                .found = !paintID.isEmpty() || !badgeID.isEmpty(),
-            };
-            {
-                QMutexLocker lock(&sharedCosmeticsMutex);
-                sharedCosmeticsPending.remove(twitchUserID);
-                sharedCosmeticsCache.insert(twitchUserID, entry);
-            }
-            applySharedSelection(userName, entry);
-            if (*finished)
-            {
-                (*finished)(true, {});
-            }
-        })
+        .onSuccess(
+            [twitchUserID, userName, paintID, badgeID, finished](const auto &) {
+                SharedCosmeticsEntry entry{
+                    .paintID = paintID,
+                    .badgeID = badgeID,
+                    .appliedUserName = userName,
+                    .expiresAt =
+                        QDateTime::currentMSecsSinceEpoch() + 5 * 60 * 1000,
+                    .found = !paintID.isEmpty() || !badgeID.isEmpty(),
+                };
+                {
+                    QMutexLocker lock(&sharedCosmeticsMutex);
+                    sharedCosmeticsPending.remove(twitchUserID);
+                    sharedCosmeticsCache.insert(twitchUserID, entry);
+                }
+                applySharedSelection(userName, entry);
+                if (*finished)
+                {
+                    (*finished)(true, {});
+                }
+            })
         .onError([finished](const auto &result) {
             if (*finished)
             {
