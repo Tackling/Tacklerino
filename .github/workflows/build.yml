@@ -459,7 +459,10 @@ jobs:
   create-release:
     needs: [build-ubuntu-docker, build-flatpak, build]
     runs-on: ubuntu-latest
-    if: (github.event_name == 'push' && github.ref == 'refs/heads/technorino')
+    if: >-
+      github.ref == 'refs/heads/technorino' &&
+      (github.event_name == 'push' ||
+       (github.event_name == 'workflow_dispatch' && inputs.buildType == 'nightly'))
     permissions:
       contents: write # create release
 
